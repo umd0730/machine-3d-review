@@ -17,6 +17,7 @@ import {
   undo,
   ungroupSelection,
 } from './app/commands';
+import { startAutoSave } from './app/autoSave';
 import { startRecoveryTimer } from './app/recovery';
 import { useAutoCheck } from './app/reviewCheck';
 import { backend } from './backend';
@@ -232,6 +233,7 @@ export default function App() {
   useEffect(() => {
     startup();
     const stop = startRecoveryTimer();
+    const stopAutoSave = startAutoSave(() => void save(false));
     const uninstallCloseGuard = installCloseGuard();
     const stopMcpHost = startMcpHost();
     const beforeUnload = (e: BeforeUnloadEvent) => {
@@ -241,6 +243,7 @@ export default function App() {
     window.addEventListener('beforeunload', beforeUnload);
     return () => {
       stop();
+      stopAutoSave();
       uninstallCloseGuard();
       stopMcpHost();
       window.removeEventListener('beforeunload', beforeUnload);

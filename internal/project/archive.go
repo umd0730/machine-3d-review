@@ -83,6 +83,12 @@ func ParseHeader(projectJSON []byte) (version int, assetFiles []string, err erro
 // 途中で失敗しても既存ファイルを壊さないよう、同じフォルダの一時ファイルへ書き込み、
 // 同期後に置き換える。置き換え前の内容は「<path>.bak」に残す。
 func WriteArchive(path string, projectJSON []byte, assetsDir string) error {
+	return writeArchive(path, projectJSON, assetsDir, func() (bool, error) { return true, nil })
+}
+
+// writeArchive は WriteArchive の本体。beforeReplace は既存ファイルを置き換える直前に呼び、
+// 「<path>.bak」を今のファイルで更新するかを返す。エラーなら何も置き換えずに中止する。
+func writeArchive(path string, projectJSON []byte, assetsDir string, beforeReplace func() (backup bool, err error)) error {
 	_, assetFiles, err := ParseHeader(projectJSON)
 	if err != nil {
 		return err
@@ -146,8 +152,13 @@ func WriteArchive(path string, projectJSON []byte, assetsDir string) error {
 		return err
 	}
 
+	backup, err := beforeReplace()
+	if err != nil {
+		_ = os.Remove(tmpName)
+		return err
+	}
 	// 既存ファイルはバックアップとして残す（直前1世代）。
-	if _, err := os.Stat(path); err == nil {
+	if _, err := os.Stat(path); err == nil && backup {
 		bak := path + ".bak"
 		_ = os.Remove(bak)
 		if err := copyFile(path, bak); err != nil {

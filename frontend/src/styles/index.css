@@ -330,6 +330,12 @@ body {
   background: var(--panel-3) !important;
   color: var(--text) !important;
 }
+.fui-MenuItem[aria-disabled='true'],
+.fui-MenuItem[aria-disabled='true']:hover {
+  background: transparent !important;
+  color: var(--text-3) !important;
+  opacity: 0.6;
+}
 .fui-MenuDivider {
   background-color: var(--line) !important;
 }

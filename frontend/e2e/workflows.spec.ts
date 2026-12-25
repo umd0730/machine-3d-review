@@ -53,7 +53,7 @@ test('小さい画面：1366×768・拡大率125%相当でもヘッダーが画�
   await openSample(page);
   // 装置名と保存の状態は、ファイルメニューのボタンの中に出す
   await expect(page.getByTestId('save-status')).toBeInViewport({ ratio: 1 });
-  const ids = ['file-menu', 'proposal-menu', 'mode-compare', 'mode-model', 'mode-motion', 'mode-review', 'undo', 'ai-open', 'presentation', 'save', 'more-menu'];
+  const ids = ['file-menu', 'save', 'undo', 'redo', 'proposal-menu', 'mode-model', 'mode-motion', 'mode-review', 'mode-compare', 'ai-open', 'presentation', 'more-menu'];
   let right = 0;
   for (const id of ids) {
     await expect(page.getByTestId(id)).toBeInViewport({ ratio: 1 });
@@ -155,6 +155,13 @@ test('保存と再読込：.m3r に保存し、開き直すと同じ内容が復
   const path = await download.path();
   expect(download.suggestedFilename()).toMatch(/\.m3r$/);
   await expect(page.getByTestId('save-status')).toContainText('保存済み');
+  // 保存した後に編集したら、保存済みのままにしない
+  await page.getByTestId('mode-model').click();
+  await page.getByTestId('tree-work').click();
+  await page.keyboard.press('Control+d');
+  await expect(page.getByTestId('save-status')).toContainText('未保存の変更');
+  await page.getByTestId('undo').click();
+  await expect(page.getByTestId('save-status')).toContainText('保存済み');
 
   // 新規 → 開く
   await page.getByTestId('file-menu').click();
@@ -210,6 +217,8 @@ test('CAD取込：GLB の部品階層が保たれ、構想モデルの動作を�
 
 test('部品どうしの引き継ぎ：右クリックから、選んだ部品へ動きと指摘を移せる', async ({ page }) => {
   await openSample(page);
+  // 通知は短時間で消える。3Dの初回描画で画面が止まる間に見逃さないよう、描画を待ってから操作する
+  await waitForSampleFrame(page);
   await page.getByTestId('mode-model').click();
   await page.getByTestId('tree-pusher').click({ button: 'right' });
   await page.getByText('動きと指摘を別の部品へ引き継ぐ…').click();
@@ -231,6 +240,8 @@ test('誤操作防止：削除の確認は初期フォーカスがキャンセ�
 
 test('部品操作：複製・グループ化・削除・元に戻すが連続して行える', async ({ page }) => {
   await openSample(page);
+  // 通知は短時間で消える。3Dの初回描画で画面が止まる間に見逃さないよう、描画を待ってから操作する
+  await waitForSampleFrame(page);
   await page.getByTestId('mode-model').click();
   const rows = page.locator('[data-testid^="tree-"]');
   const before = await rows.count();
@@ -246,6 +257,65 @@ test('部品操作：複製・グループ化・削除・元に戻すが連続�
   await page.keyboard.press('Control+z');
   await expect(page.getByTestId('tree-pusher')).toBeVisible();
   await expect(page.getByTestId('cycle-time')).toContainText('2.77');
+});
+
+test('複数選択：右クリックと右のパネルから、選んだ部品をまとめてロック・非表示にできる', async ({ page }) => {
+  await openSample(page);
+  await page.getByTestId('mode-model').click();
+  const rows = [page.getByTestId('tree-work'), page.getByTestId('tree-pusher')];
+  const locks = page.getByTestId('left-panel').getByLabel('ロック中', { exact: true }).locator('visible=true');
+  const locked = async () => [await rows[0].locator('[aria-label="ロック中"]').count(), await rows[1].locator('[aria-label="ロック中"]').count()];
+  await rows[0].click();
+  await rows[1].click({ modifiers: ['Control'] });
+  await rows[1].click({ button: 'right' });
+  await expect(page.getByText('2 個の部品をまとめて操作')).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: '名前を変更' })).toBeDisabled();
+  await page.getByRole('menuitem', { name: 'ロック（誤操作を防ぐ）' }).click();
+  await expect(locks).toHaveCount(2);
+  expect(await locked()).toEqual([1, 1]);
+  // ロックは1回の操作として、まとめて元に戻る
+  await page.getByTestId('undo').click();
+  await expect(locks).toHaveCount(0);
+
+  await page.getByTestId('multi-lock').click();
+  await expect(locks).toHaveCount(2);
+  await expect(page.getByTestId('multi-lock')).toHaveText('ロックを解除');
+  await page.getByTestId('multi-lock').click();
+  await expect(locks).toHaveCount(0);
+
+  await rows[0].hover();
+  await rows[0].getByRole('button', { name: /など 2 個を非表示$/ }).click();
+  for (const row of rows) await expect(row.getByRole('button', { name: /を表示$/ })).toBeVisible();
+});
+
+test('保存の催促：10分間保存していないと知らせ、その場で保存できる', async ({ page }) => {
+  await page.clock.install();
+  await openSample(page);
+  await page.getByTestId('mode-model').click();
+  await page.getByTestId('tree-work').click();
+  await page.keyboard.press('Control+d');
+  await page.clock.fastForward(9 * 60_000);
+  const reminder = page.getByRole('status').filter({ hasText: '10分以上、保存していない変更があります' });
+  await expect(reminder).toHaveCount(0);
+  await page.clock.fastForward(70_000);
+  await expect(reminder).toBeVisible();
+  await Promise.all([page.waitForEvent('download'), reminder.getByRole('button', { name: '保存する' }).click()]);
+  await expect(reminder).toHaveCount(0);
+  await expect(page.getByTestId('save-status')).toContainText('保存済み');
+});
+
+test('設定：自動保存の間隔は既定で1分、変えると次の起動でも残る', async ({ page }) => {
+  const open = async () => {
+    await openSample(page);
+    await page.getByTestId('more-menu').click();
+    await page.getByTestId('settings').click();
+  };
+  await open();
+  await expect(page.getByTestId('auto-save')).toContainText('1分ごと');
+  await page.getByTestId('auto-save').click();
+  await page.getByRole('option', { name: '5分ごと' }).click();
+  await open();
+  await expect(page.getByTestId('auto-save')).toContainText('5分ごと');
 });
 
 const overlaps = (a: { x: number; y: number; width: number; height: number }, b: { x: number; y: number; width: number; height: number }) =>

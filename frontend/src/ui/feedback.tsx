@@ -10,11 +10,22 @@ import {
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useUi } from '../store/uiStore';
 import { useDock } from '../viewport/dock';
+import { Btn } from './kit';
 import { trapDialogKeys } from './primitives';
 
 interface NotifyOptions {
   /** 表示時間（ms）。-1 で閉じるまで表示。エラーは既定で閉じるまで表示する。 */
   timeout?: number;
+  /** 同じ key の通知は1件だけにし、あとからの通知に押し出されないようにする。 */
+  key?: string;
+  /** 押すと通知を閉じて実行する。 */
+  actions?: NotifyAction[];
+}
+
+interface NotifyAction {
+  label: string;
+  primary?: boolean;
+  run: () => void;
 }
 
 interface ToastItem {
@@ -22,7 +33,16 @@ interface ToastItem {
   intent: ToastIntent;
   title: string;
   body?: ReactNode;
+  key?: string;
+  actions?: NotifyAction[];
 }
+
+/** 同時に出す件数の上限（key 付きを除く）。 */
+const MAX_ITEMS = 4;
+
+let dismissKey: ((key: string) => void) | null = null;
+/** key を付けた通知を閉じる。 */
+export const dismissNotice = (key: string) => dismissKey?.(key);
 
 let dispatch: ((intent: ToastIntent, title: string, body?: ReactNode, opts?: NotifyOptions) => void) | null = null;
 let seq = 1;
@@ -52,7 +72,12 @@ export function NotifyHost() {
     dispatch = (intent, title, body, opts) => {
       const id = seq++;
       const timeout = opts?.timeout ?? (intent === 'error' ? -1 : intent === 'warning' ? 8000 : 3500);
-      setItems((prev) => [...prev.slice(-3), { id, intent, title, body }]);
+      const key = opts?.key;
+      setItems((prev) => {
+        const next = [...prev.filter((t) => !key || t.key !== key), { id, intent, title, body, key, actions: opts?.actions }];
+        const kept = new Set(next.filter((t) => !t.key).slice(-MAX_ITEMS));
+        return next.filter((t) => t.key || kept.has(t));
+      });
       if (timeout > 0) {
         timers.set(
           id,
@@ -63,8 +88,10 @@ export function NotifyHost() {
         );
       }
     };
+    dismissKey = (key) => setItems((prev) => (prev.some((t) => t.key === key) ? prev.filter((t) => t.key !== key) : prev));
     return () => {
       dispatch = null;
+      dismissKey = null;
       for (const t of timers.values()) window.clearTimeout(t);
     };
   }, []);
@@ -93,6 +120,23 @@ export function NotifyHost() {
             <div className="min-w-0 flex-1">
               <div className="font-semibold text-text">{t.title}</div>
               {t.body ? <div className="mt-0.5 text-[12px] leading-relaxed text-text-2">{t.body}</div> : null}
+              {t.actions ? (
+                <div className="mt-2 flex gap-2">
+                  {t.actions.map((a) => (
+                    <Btn
+                      key={a.label}
+                      small
+                      kind={a.primary ? 'primary' : 'plain'}
+                      onClick={() => {
+                        setItems((prev) => prev.filter((x) => x.id !== t.id));
+                        a.run();
+                      }}
+                    >
+                      {a.label}
+                    </Btn>
+                  ))}
+                </div>
+              ) : null}
             </div>
             <button
               type="button"

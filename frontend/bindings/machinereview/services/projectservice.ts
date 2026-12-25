@@ -15,6 +15,14 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 import * as $models from "./models.js";
 
 /**
+ * AutoSave は利用者の操作なしに path へ上書き保存する。
+ * 開いた・保存した後にファイルがほかで変更されていれば、上書きせずにエラーを返す。
+ */
+export function AutoSave(projectJSON: string, path: string): $CancellablePromise<$models.SaveResult> {
+    return $Call.ByID(3609121193, projectJSON, path);
+}
+
+/**
  * CheckRecovery は前回の異常終了で残った復旧データがあるかを返す。
  */
 export function CheckRecovery(): $CancellablePromise<$models.RecoveryInfo> {

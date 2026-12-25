@@ -17,7 +17,7 @@ import {
 } from '@fluentui/react-icons';
 import { Fragment, useMemo, type ReactNode } from 'react';
 import { addAction, deleteSelection, duplicateSelection, groupSelection, moveNodes, standUp, updateNode } from '../app/commands';
-import { setPartsVisible } from '../app/operations';
+import { setPartsLocked, setPartsVisible } from '../app/operations';
 import { touches } from '../domain/contact';
 import { KIND_INFO } from '../domain/factory';
 import { PARAM_DEFS } from '../domain/resize';
@@ -116,11 +116,6 @@ function ImportInfo({ node }: { node: Extract<SceneNode, { kind: 'importRoot' | 
   );
 }
 
-const setLocked = (ids: string[], locked: boolean) =>
-  useDocument.getState().apply(locked ? 'ロック' : 'ロック解除', (d) => {
-    for (const n of d.nodes) if (ids.includes(n.id)) n.locked = locked;
-  });
-
 function PartMenu({ nodes }: { nodes: SceneNode[] }) {
   const ids = nodes.map((n) => n.id);
   const visible = nodes.some((n) => n.visible);
@@ -147,7 +142,7 @@ function PartMenu({ nodes }: { nodes: SceneNode[] }) {
           <MenuItem icon={visible ? <EyeOff20Regular /> : <Eye20Regular />} onClick={() => setPartsVisible(ids, !visible)}>
             {visible ? '非表示にする' : '表示する'}
           </MenuItem>
-          <MenuItem icon={locked ? <LockOpen20Regular /> : <LockClosed20Regular />} onClick={() => setLocked(ids, !locked)}>
+          <MenuItem icon={locked ? <LockOpen20Regular /> : <LockClosed20Regular />} onClick={() => setPartsLocked(ids, !locked)}>
             {locked ? 'ロックを解除' : 'ロック（誤操作を防ぐ）'}
           </MenuItem>
           <MenuDivider />
@@ -263,9 +258,12 @@ export function PropertiesPanel() {
         </Sec>
       </Shell>
     );
-  if (selected.length > 1)
+  if (selected.length > 1) {
+    const ids = selected.map((n) => n.id);
+    const allLocked = selected.every((n) => n.locked);
+    const anyVisible = selected.some((n) => n.visible);
     return (
-      <Shell title={`${selected.length} 個の部品を選択中`} sub="まとめて変えられます。" menu={<PartMenu nodes={selected} />}>
+      <Shell title={`${selected.length} 個の部品を選択中`} menu={<PartMenu nodes={selected} />}>
         <div className="grid grid-cols-2 gap-2 border-t border-line px-4 py-3.5">
           <Btn icon={<Group20Regular />} onClick={groupSelection}>
             グループ化
@@ -273,10 +271,17 @@ export function PropertiesPanel() {
           <Btn icon={<Copy20Regular />} onClick={duplicateSelection}>
             複製
           </Btn>
+          <Btn testId="multi-lock" icon={allLocked ? <LockOpen20Regular /> : <LockClosed20Regular />} onClick={() => setPartsLocked(ids, !allLocked)}>
+            {allLocked ? 'ロックを解除' : 'ロック'}
+          </Btn>
+          <Btn testId="multi-visible" icon={anyVisible ? <EyeOff20Regular /> : <Eye20Regular />} onClick={() => setPartsVisible(ids, !anyVisible)}>
+            {anyVisible ? '非表示にする' : '表示する'}
+          </Btn>
         </div>
         <ColorSection nodes={selected} defaultOpen />
       </Shell>
     );
+  }
 
   const node = selected[0];
   const locked = node.locked;
@@ -305,7 +310,7 @@ export function PropertiesPanel() {
         {locked ? (
           <div className="mx-4 mb-3 flex items-center justify-between gap-2 rounded-lg bg-warn-soft py-1.5 pl-3 pr-1.5 text-[12px] text-warn" role="note">
             <span>ロック中のため変えられません</span>
-            <Btn small onClick={() => setLocked([node.id], false)}>
+            <Btn small onClick={() => setPartsLocked([node.id], false)}>
               解除
             </Btn>
           </div>

@@ -51,6 +51,9 @@ export const desktopBackend: Backend = {
   async save(projectJson, path, suggestedName) {
     return PS.Save(projectJson, path ?? '', suggestedName);
   },
+  async autoSave(projectJson, path) {
+    return PS.AutoSave(projectJson, path);
+  },
   async open(): Promise<OpenResult> {
     return PS.Open();
   },

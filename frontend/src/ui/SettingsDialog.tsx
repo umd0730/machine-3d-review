@@ -1,5 +1,6 @@
-// 設定画面：画面の明るさ・自分の名前・外部 AI との接続（MCP）。
+// 設定画面：画面の明るさ・自動保存・自分の名前・外部 AI との接続（MCP）。
 import { useEffect, useRef, useState } from 'react';
+import { AUTO_SAVE_CHOICES, autoSaveMinutes, setAutoSaveMinutes } from '../app/autoSave';
 import { getAuthor, setAuthor } from '../app/commands';
 import { backend, errorMessage, type McpStatus } from '../backend';
 import { CLIENTS, findClient } from '../mcp/clients';
@@ -193,6 +194,24 @@ function NameField() {
   );
 }
 
+function AutoSaveField() {
+  const [minutes, setMinutes] = useState(autoSaveMinutes);
+  return (
+    <div className="w-[220px]">
+      <SelectMenu
+        ariaLabel="自動保存"
+        testId="auto-save"
+        value={String(minutes)}
+        options={AUTO_SAVE_CHOICES.map((m) => ({ value: String(m), label: m ? `${m}分ごと` : 'しない' }))}
+        onChange={(v) => {
+          setMinutes(Number(v));
+          setAutoSaveMinutes(Number(v));
+        }}
+      />
+    </div>
+  );
+}
+
 function Dialog() {
   const theme = useUi((s) => s.theme);
   const status = useMcp((s) => s.status);
@@ -223,6 +242,13 @@ function Dialog() {
             ]}
           />
         </div>
+      </div>
+      <div className={`${ROW} flex items-center gap-3`}>
+        <div className="flex-1">
+          <h3 className={HEADING}>自動保存</h3>
+          <p className="text-[12px] text-text-3">一度保存したファイルに上書きします。</p>
+        </div>
+        <AutoSaveField />
       </div>
       <div className={`${ROW} flex items-center gap-3`}>
         <div className="flex-1">
