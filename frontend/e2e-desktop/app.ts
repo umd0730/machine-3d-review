@@ -144,6 +144,13 @@ export const test = base.extend<Fixtures>({
       const path = info.outputPath('screen.png');
       await windows('screenshot', '-Path', path).then(() => info.attach('screen', { path }), (e: unknown) => console.warn(String(e)));
     }
+    // TEMP-DEBUG
+    if (info.status !== info.expectedStatus) {
+      for (const app of apps) if (app.running) {
+        console.log('DBG-ARIA', await app.page.locator('body').ariaSnapshot().catch(String));
+        await run('powershell.exe', ['-NoProfile', '-Command', `Add-Type -AssemblyName System.Drawing; $i=[Drawing.Image]::FromFile('${info.outputPath('screen.png')}'); $m=New-Object IO.MemoryStream; $i.Save($m,[Drawing.Imaging.ImageFormat]::Jpeg); 'DBG-IMG ' + $i.Width + 'x' + $i.Height + ' ' + [Convert]::ToBase64String($m.ToArray())`], { maxBuffer: 1e8 }).then((r) => console.log(r.stdout), (e) => console.log(String(e)));
+      }
+    }
     for (const app of apps) await app.dispose();
   },
 });

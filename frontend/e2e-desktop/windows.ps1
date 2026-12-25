@@ -33,6 +33,23 @@ public static class DialogFinder {
   [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint pid);
   [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr hwnd);
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr hwnd, StringBuilder name, int max);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr hwnd, StringBuilder text, int max);
+  // 操作できなかったときの手がかりとして、開いているウィンドウを並べる
+  public static string List() {
+    var list = new StringBuilder();
+    EnumWindows((hwnd, arg) => {
+      if (!IsWindowVisible(hwnd)) return true;
+      uint pid;
+      GetWindowThreadProcessId(hwnd, out pid);
+      var name = new StringBuilder(64);
+      var title = new StringBuilder(128);
+      GetClassName(hwnd, name, name.Capacity);
+      GetWindowText(hwnd, title, title.Capacity);
+      list.AppendLine(pid + " [" + name + "] " + title);
+      return true;
+    }, IntPtr.Zero);
+    return list.ToString();
+  }
   public static IntPtr Find(uint target) {
     IntPtr found = IntPtr.Zero;
     EnumWindows((hwnd, arg) => {
@@ -96,4 +113,4 @@ while ((Get-Date) -lt $until) {
   }
   Start-Sleep -Milliseconds 300
 }
-throw "ファイル選択画面を操作できませんでした：$step"
+throw "ファイル選択画面を操作できませんでした：$step`n開いているウィンドウ（プロセス番号 [種類] 題名）：`n$([DialogFinder]::List())"
