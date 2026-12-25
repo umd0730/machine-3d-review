@@ -1,11 +1,13 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createSampleProject } from '../domain/sample';
-import { editAsAi, useDocument } from './documentStore';
+import { dragKey, editAsAi, useDocument } from './documentStore';
 
 const store = () => useDocument.getState();
 const rename = (name: string, mergeKey?: string) => store().apply('名前を変更', (d) => void (d.meta.name = name), mergeKey);
 
 beforeEach(() => store().load(createSampleProject(), { filePath: null, workspaceId: '', markSaved: true }));
+
+afterEach(() => void vi.useRealTimers());
 
 describe('編集履歴と版', () => {
   it('版は変更・元に戻す・やり直し・読込のたびに進み、前の値へは戻らない', () => {
@@ -41,6 +43,21 @@ describe('編集履歴と版', () => {
       ['ai', 'AI：名前を変更'],
       ['user', '名前を変更'],
     ]);
+  });
+
+  it('ドラッグは途中で手を止めても1件にまとめ、次のドラッグや間を空けた入力とは分ける', () => {
+    vi.useFakeTimers();
+    const first = dragKey('a');
+    rename('A', first);
+    vi.advanceTimersByTime(10_000);
+    rename('B', first);
+    expect(store().past).toHaveLength(1);
+    rename('C', dragKey('a'));
+    expect(store().past).toHaveLength(2);
+    rename('D', 'name');
+    vi.advanceTimersByTime(10_000);
+    rename('E', 'name');
+    expect(store().past).toHaveLength(4);
   });
 
   it('AIの処理が途中で失敗しても、その後の操作は利用者のものとして残す', () => {
