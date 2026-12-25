@@ -188,6 +188,8 @@ export const browserBackend: Backend = {
     }
     return { cancelled: false, path: name, savedAt: new Date().toISOString() };
   },
+  // 保存のたびにダウンロードになるため、自動では保存しない
+  autoSave: null,
   async open() {
     const [f] = await pickFiles('.m3r', false);
     if (!f) return { cancelled: true, path: '', project: '', workspaceId: WORKSPACE };

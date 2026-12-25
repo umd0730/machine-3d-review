@@ -4,7 +4,6 @@ import {
   ArrowImport20Regular,
   ArrowRedo20Regular,
   ArrowUndo20Regular,
-  Checkmark16Regular,
   ChevronDown16Regular,
   ChevronRight16Regular,
   DocumentAdd20Regular,
@@ -35,14 +34,14 @@ import { useMcp } from '../store/mcpStore';
 import { useUi } from '../store/uiStore';
 import { useDockState, useNarrow } from '../viewport/dock';
 import { Btn, IconBtn, inputClass, Tag } from './kit';
-import { MorphPillButton } from './primitives';
 import { ProposalMenu } from './ProposalMenu';
 
 function useSaveState(): { text: string; tone: string; title: string } {
   const dirty = useDocument(isDirty);
   const state = useDocument((s) => s.save);
   const filePath = useDocument((s) => s.filePath);
-  const title = state.status === 'error' ? state.message : (filePath ?? '保存先はまだ決まっていません（Ctrl+S で保存）');
+  const hold = useDocument((s) => s.holdAutoSave);
+  const title = state.status === 'error' ? state.message : filePath ? `${filePath}${hold ? '（一度保存すると、自動保存を始めます）' : ''}` : '保存先はまだ決まっていません（Ctrl+S で保存）';
   if (state.status === 'saving') return { text: '保存中…', tone: 'text-text-2', title };
   if (state.status === 'error') return { text: '保存失敗', tone: 'text-err', title };
   if (dirty) return { text: '未保存の変更', tone: 'text-warn', title };
@@ -273,7 +272,6 @@ function MoreMenu() {
 }
 
 export function Header() {
-  const saveStatus = useDocument((s) => s.save.status);
   const canUndo = useDocument((s) => s.past.length > 0);
   const canRedo = useDocument((s) => s.future.length > 0);
   const nothing = useDocument((s) => !s.doc.nodes.length && !s.doc.scenario.actions.length);
@@ -289,7 +287,24 @@ export function Header() {
       <div className="flex min-w-0 items-center gap-2 max-[1299px]:gap-1">
         <img src="/appicon.svg" alt="" width={24} height={24} className="shrink-0 rounded-md" draggable={false} />
         {renaming ? <RenameField done={() => setRenaming(false)} /> : <FileMenu onRename={() => setTimeout(() => setRenaming(true), 0)} />}
+        {/* 上書き保存・元に戻す・やり直しは、Office のクイックアクセスと同じ並びにする */}
+        <div className="flex shrink-0 items-center">
+          <IconBtn testId="save" label="上書き保存" tip="上書き保存（Ctrl+S）" onClick={() => save(false)}>
+            <Save20Regular />
+          </IconBtn>
+          <IconBtn testId="undo" label="元に戻す" tip="元に戻す（Ctrl+Z）" disabled={!canUndo} onMouseDown={keepFocus} onClick={undo}>
+            <ArrowUndo20Regular />
+          </IconBtn>
+          <IconBtn testId="redo" label="やり直し" tip="やり直し（Ctrl+Y）" disabled={!canRedo} onMouseDown={keepFocus} onClick={redo}>
+            <ArrowRedo20Regular />
+          </IconBtn>
+        </div>
         <ProposalMenu />
+      </div>
+
+      <Steps />
+
+      <div className="flex items-center justify-end gap-1">
         <Btn
           kind="quiet"
           testId="mode-compare"
@@ -303,19 +318,6 @@ export function Header() {
         >
           {narrow ? null : '案を比べる'}
         </Btn>
-      </div>
-
-      <Steps />
-
-      <div className="flex items-center justify-end gap-1">
-        <IconBtn testId="undo" label="元に戻す" tip="元に戻す（Ctrl+Z）" disabled={!canUndo} onMouseDown={keepFocus} onClick={undo}>
-          <ArrowUndo20Regular />
-        </IconBtn>
-        {narrow ? null : (
-          <IconBtn testId="redo" label="やり直し" tip="やり直し（Ctrl+Y）" disabled={!canRedo} onMouseDown={keepFocus} onClick={redo}>
-            <ArrowRedo20Regular />
-          </IconBtn>
-        )}
         <AiButton />
         <Btn
           kind="quiet"
@@ -331,16 +333,6 @@ export function Header() {
         >
           {narrow ? null : '見せる'}
         </Btn>
-        <MorphPillButton
-          testId="save"
-          title="保存（Ctrl+S）"
-          state={saveStatus === 'saving' ? 'busy' : saveStatus === 'saved' ? 'done' : 'idle'}
-          idleLabel="保存"
-          busyLabel="保存中…"
-          doneLabel="保存済み"
-          doneIcon={<Checkmark16Regular />}
-          onClick={() => save(false)}
-        />
         <MoreMenu />
       </div>
     </header>

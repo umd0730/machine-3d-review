@@ -50,6 +50,10 @@ interface DocumentState {
   savedDoc: ProjectDoc;
   filePath: string | null;
   workspaceId: string;
+  /** 文書を読み込むたびに増える番号。保存中に別の装置へ切り替わったことを見分ける。 */
+  session: number;
+  /** 読み込んだ内容がファイルと違う（変換・補正・復元した）ため、利用者が一度保存するまで自動保存しない。 */
+  holdAutoSave: boolean;
   save: SaveStatus;
   lastMergeKey: string | null;
   lastMergeAt: number;
@@ -62,7 +66,7 @@ interface DocumentState {
   apply: (label: string, recipe: (draft: ProjectDoc) => void | ProjectDoc, mergeKey?: string) => void;
   undo: () => string | null;
   redo: () => string | null;
-  load: (doc: ProjectDoc, opts: { filePath: string | null; workspaceId: string; markSaved: boolean }) => void;
+  load: (doc: ProjectDoc, opts: { filePath: string | null; workspaceId: string; markSaved: boolean; holdAutoSave?: boolean }) => void;
   setSave: (s: SaveStatus) => void;
   markSaved: (doc: ProjectDoc, filePath: string) => void;
   setWorkspace: (id: string) => void;
@@ -84,6 +88,8 @@ export const useDocument = create<DocumentState>((set, get) => ({
   savedDoc: initial,
   filePath: null,
   workspaceId: '',
+  session: 0,
+  holdAutoSave: false,
   save: { status: 'idle' },
   lastMergeKey: null,
   lastMergeAt: 0,
@@ -136,7 +142,7 @@ export const useDocument = create<DocumentState>((set, get) => ({
     return next.label;
   },
 
-  load: (doc, { filePath, workspaceId, markSaved }) =>
+  load: (doc, { filePath, workspaceId, markSaved, holdAutoSave = false }) =>
     set({
       doc,
       revision: get().revision + 1,
@@ -146,12 +152,14 @@ export const useDocument = create<DocumentState>((set, get) => ({
       savedDoc: markSaved ? doc : ({} as ProjectDoc),
       filePath,
       workspaceId,
+      session: get().session + 1,
+      holdAutoSave,
       save: { status: 'idle' },
       lastMergeKey: null,
     }),
 
   setSave: (save) => set({ save }),
-  markSaved: (doc, filePath) => set({ savedDoc: doc, filePath, save: { status: 'saved', at: new Date().toISOString() } }),
+  markSaved: (doc, filePath) => set({ savedDoc: doc, filePath, holdAutoSave: false, save: { status: 'saved', at: new Date().toISOString() } }),
   setWorkspace: (workspaceId) => set({ workspaceId }),
 }));
 

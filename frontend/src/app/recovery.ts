@@ -32,6 +32,11 @@ export async function clearOwnRecovery(): Promise<void> {
   }
 }
 
+/** 保存で復旧データが消えたことを記録し、保存中に続けた編集を次の機会に書き直せるようにする。 */
+export function forgetRecovery() {
+  lastWritten = null;
+}
+
 /** 終了処理の間、復旧データを書き直さないようにする。 */
 export function pauseRecovery(v: boolean) {
   paused = v;

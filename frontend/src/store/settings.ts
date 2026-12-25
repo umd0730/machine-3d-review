@@ -1,7 +1,7 @@
-// 利用者ごとの設定（テーマ・作成者名・色・接続するAI・取込時の上方向）。プロジェクトには含めない。
+// 利用者ごとの設定（テーマ・作成者名・色・接続するAI・取込時の上方向・自動保存の間隔）。プロジェクトには含めない。
 // 画面を作る前に main.tsx が読み込むため、各 store は起動時から同期的に参照できる。
 
-export type SettingKey = 'theme' | 'author' | 'colors' | 'mcpClient' | 'upAxes';
+export type SettingKey = 'theme' | 'author' | 'colors' | 'mcpClient' | 'upAxes' | 'autoSaveMinutes';
 type Save = (key: SettingKey, value: unknown) => Promise<void>;
 
 let values: Record<string, unknown> = {};

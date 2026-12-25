@@ -32,6 +32,9 @@ type ProjectService struct {
 	workspace *project.Workspace
 	saving    bool
 
+	// 開いた・保存したファイル。自動保存が、ほかで変更されたファイルを上書きしないために使う。
+	file project.FileTracker
+
 	// 未保存の変更があるか（フロントエンドが通知する）。ウィンドウを閉じる前の確認に使う。
 	dirty atomic.Bool
 	// 利用者が「保存せずに閉じる」などを選び、閉じてよいと確定したか。
@@ -241,6 +244,16 @@ func (s *ProjectService) Save(projectJSON string, path string, suggestedName str
 
 // SaveTo はダイアログを出さずに path へ保存する。
 func (s *ProjectService) SaveTo(projectJSON string, path string) (SaveResult, error) {
+	return s.saveTo(projectJSON, path, false)
+}
+
+// AutoSave は利用者の操作なしに path へ上書き保存する。
+// 開いた・保存した後にファイルがほかで変更されていれば、上書きせずにエラーを返す。
+func (s *ProjectService) AutoSave(projectJSON string, path string) (SaveResult, error) {
+	return s.saveTo(projectJSON, path, true)
+}
+
+func (s *ProjectService) saveTo(projectJSON string, path string, auto bool) (SaveResult, error) {
 	s.mu.Lock()
 	if s.saving {
 		s.mu.Unlock()
@@ -255,7 +268,7 @@ func (s *ProjectService) SaveTo(projectJSON string, path string) (SaveResult, er
 		s.mu.Unlock()
 	}()
 
-	if err := project.WriteArchive(path, []byte(projectJSON), ws.Dir); err != nil {
+	if err := s.file.Save(path, []byte(projectJSON), ws.Dir, auto); err != nil {
 		return SaveResult{}, err
 	}
 	s.store.AddRecent(path)
@@ -294,6 +307,8 @@ func (s *ProjectService) OpenPath(path string) (OpenResult, error) {
 	if err != nil {
 		return OpenResult{}, err
 	}
+	// 読んでいる間の変更も見つけられるよう、読む前の状態を覚える
+	mark := project.MarkFile(path)
 	pj, err := project.ReadArchive(path, ws.Dir)
 	if err != nil {
 		_ = os.RemoveAll(ws.Dir)
@@ -302,6 +317,7 @@ func (s *ProjectService) OpenPath(path string) (OpenResult, error) {
 	s.mu.Lock()
 	s.workspace = ws
 	s.mu.Unlock()
+	s.file.Opened(mark)
 	s.store.AddRecent(path)
 	return OpenResult{Path: path, Project: string(pj), WorkspaceID: ws.ID}, nil
 }

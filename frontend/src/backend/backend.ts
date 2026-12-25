@@ -86,6 +86,8 @@ export interface Backend {
   copyText(text: string): Promise<void>;
   /** path が null なら保存先を尋ねる */
   save(projectJson: string, path: string | null, suggestedName: string): Promise<SaveResult>;
+  /** 利用者の操作なしに path へ上書きする。ほかで変更されたファイルは上書きせずに失敗する。対応しない環境では null */
+  autoSave: ((projectJson: string, path: string) => Promise<SaveResult>) | null;
   open(): Promise<OpenResult>;
   openPath(path: string): Promise<OpenResult>;
   /** 案として加えるプロジェクトを選んで読む。取込ファイルは今の作業フォルダへ加わる */

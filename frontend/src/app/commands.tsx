@@ -23,10 +23,11 @@ import { confirm, notify } from '../ui/feedback';
 import { UpAxisPicker } from '../ui/UpAxisPicker';
 import { freeOffset, suggestCarry } from '../viewport/assembly';
 import { cameraApi } from '../viewport/controllers';
+import { declineAutoSave, settleAutoSave, withoutAutoSave } from './autoSave';
 import { createReview, deleteParts, duplicateParts, groupParts, moveParts, removeAction, removeReview, transferParts, ungroupParts } from './operations';
 import { useCadTransfer } from '../store/cadTransferStore';
 import { stopCheck, useCheck } from './reviewCheck';
-import { adoptRecovery, clearOwnRecovery, pauseRecovery } from './recovery';
+import { adoptRecovery, clearOwnRecovery, forgetRecovery, pauseRecovery } from './recovery';
 
 const doc = () => useDocument.getState().doc;
 const apply = (...args: Parameters<ReturnType<typeof useDocument.getState>['apply']>) => useDocument.getState().apply(...args);
@@ -381,25 +382,31 @@ export function resetWork() {
 }
 
 export async function save(saveAs = false): Promise<boolean> {
+  await settleAutoSave();
   const st = useDocument.getState();
   if (st.save.status === 'saving') {
     notify('info', '保存中です', '完了するまでお待ちください。');
     return false;
   }
-  const snapshot = st.doc;
+  const { doc: snapshot, session } = st;
+  // 保存中に別の装置へ切り替わったら、結果を新しい装置の状態にしない
+  const current = () => useDocument.getState().session === session;
   st.setSave({ status: 'saving' });
   try {
     const res = await backend.save(serializeProject(snapshot), saveAs ? null : st.filePath, suggestedName());
     if (res.cancelled) {
-      useDocument.getState().setSave({ status: 'idle' });
+      if (current()) useDocument.getState().setSave({ status: 'idle' });
       return false;
     }
-    useDocument.getState().markSaved(snapshot, res.path);
+    if (current()) {
+      useDocument.getState().markSaved(snapshot, res.path);
+      forgetRecovery();
+    }
     notify('success', '保存しました', res.path);
     return true;
   } catch (e) {
     const message = errorMessage(e);
-    useDocument.getState().setSave({ status: 'error', message });
+    if (current()) useDocument.getState().setSave({ status: 'error', message });
     notify('error', '保存できませんでした', `${message}。編集内容は画面に残っています。保存先やファイルを確認して、もう一度保存してください。`);
     return false;
   }
@@ -407,13 +414,17 @@ export async function save(saveAs = false): Promise<boolean> {
 
 /** 未保存の変更があれば、続ける前に確認する。続けてよければ true。 */
 export async function guardUnsaved(action: string): Promise<boolean> {
+  await settleAutoSave();
   if (!isDirty(useDocument.getState())) return true;
-  const r = await confirm('保存していない変更があります', <p>{action}前に、今の装置を保存しますか？</p>, [
-    { value: 'save', label: '保存して続ける', appearance: 'primary' },
-    { value: 'discard', label: '保存せずに続ける' },
-  ]);
+  const r = await withoutAutoSave(() =>
+    confirm('保存していない変更があります', <p>{action}前に、今の装置を保存しますか？</p>, [
+      { value: 'save', label: '保存して続ける', appearance: 'primary' },
+      { value: 'discard', label: '保存せずに続ける' },
+    ]),
+  );
   if (r === 'cancel') return false;
   if (r === 'save') return save(false);
+  declineAutoSave(doc());
   return true;
 }
 
@@ -435,13 +446,13 @@ export async function newProject(sample = false) {
 async function loadOpened(res: { path: string; project: string; workspaceId: string }, markSaved: boolean) {
   const { doc: d, warnings, migrated } = parseProject(res.project);
   clearAssets();
-  useDocument.getState().load(d, { filePath: res.path || null, workspaceId: res.workspaceId, markSaved });
+  useDocument.getState().load(d, { filePath: res.path || null, workspaceId: res.workspaceId, markSaved, holdAutoSave: !markSaved || migrated || warnings.length > 0 });
   if (markSaved) void clearOwnRecovery();
   resetView();
   await ensureAllAssets(d, res.workspaceId);
   if (migrated)
-    notify('info', '以前の形式のファイルを変換して開きました', '高さを Y から Z に置き換えました。見た目の配置と動きは変わりません。保存すると新しい形式になり、以前のバージョンのアプリでは開けなくなります。', { timeout: -1 });
-  if (warnings.length) notify('warning', 'ファイルの一部を補正して開きました', warnings.join(' / '));
+    notify('info', '以前の形式のファイルを変換して開きました', '高さを Y から Z に置き換えました。見た目の配置と動きは変わりません。保存すると新しい形式になり、以前のバージョンのアプリでは開けなくなります。自動保存は、一度保存してから始めます。', { timeout: -1 });
+  if (warnings.length) notify('warning', 'ファイルの一部を補正して開きました', `${warnings.join(' / ')}。自動保存は、一度保存してから始めます。`);
 }
 
 export async function openProject(path?: string) {

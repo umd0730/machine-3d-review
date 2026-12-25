@@ -110,7 +110,7 @@ function CommandPaletteDialog() {
         },
       })),
       { id: 'import', group: 'ファイル・表示', label: 'CADを取り込む（STEP・GLB・STL・OBJ）', shortcut: 'Ctrl+I', icon: <ArrowImport20Regular />, run: () => importModels() },
-      { id: 'settings', group: 'ファイル・表示', label: '設定（明るさ・自分の名前・外部AIとの接続）', icon: <Settings20Regular />, run: () => ui.setSettingsOpen(true) },
+      { id: 'settings', group: 'ファイル・表示', label: '設定（明るさ・自動保存・自分の名前・外部AIとの接続）', icon: <Settings20Regular />, run: () => ui.setSettingsOpen(true) },
       { id: 'help', group: 'ファイル・表示', label: '操作とショートカット', icon: <Keyboard20Regular />, run: () => ui.setHelpOpen(true) },
       { id: 'save', group: 'ファイル・表示', label: '保存', shortcut: 'Ctrl+S', icon: <Save20Regular />, run: () => save(false) },
       { id: 'open', group: 'ファイル・表示', label: 'ファイルを開く…', shortcut: 'Ctrl+O', icon: <FolderOpen20Regular />, run: () => openProject() },
