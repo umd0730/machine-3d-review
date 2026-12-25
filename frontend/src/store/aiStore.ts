@@ -6,6 +6,9 @@ import { useUi } from './uiStore';
 /** 今の装置を直す／新しい装置を作る */
 export type AiTask = 'fix' | 'new';
 
+/** 結果の受け取り方。paste=回答を取り込む、mcp=AIがアプリを直接操作する */
+export type AiMethod = 'paste' | 'mcp';
+
 export interface ReviewDraft {
   nodeIds: string[];
   scope: ChangeScope;
@@ -14,6 +17,8 @@ export interface ReviewDraft {
 
 interface AiState {
   task: AiTask;
+  /** 選ぶまでは null。直接操作を受け付けていれば mcp、いなければ paste として扱う */
+  method: AiMethod | null;
   /** 指示に含める指摘の id */
   picked: string[];
   /** 指示に含める干渉（部品の組のキー） */
@@ -26,10 +31,11 @@ interface AiState {
   newForm: NewMachineForm;
   importText: string;
 
-  /** 「AIに頼む」を開く。直す対象を渡せば、それだけを選んだ状態にする */
+  /** AI のパネルを開く。直す対象を渡せば、それだけを選んだ状態にする */
   open: (task?: AiTask, pick?: { reviews?: string[]; hits?: string[] }) => void;
   close: () => void;
   setTask: (t: AiTask) => void;
+  setMethod: (m: AiMethod) => void;
   setPicked: (ids: string[]) => void;
   setPickedHits: (keys: string[]) => void;
   setDraft: (id: string, d: ReviewDraft) => void;
@@ -42,6 +48,7 @@ interface AiState {
 
 export const useAi = create<AiState>((set) => ({
   task: 'fix',
+  method: null,
   picked: [],
   pickedHits: [],
   drafts: {},
@@ -56,6 +63,7 @@ export const useAi = create<AiState>((set) => ({
   },
   close: () => useUi.getState().setAiOpen(false),
   setTask: (task) => set({ task }),
+  setMethod: (method) => set({ method }),
   setPicked: (picked) => set({ picked }),
   setPickedHits: (pickedHits) => set({ pickedHits }),
   setDraft: (id, d) => set((s) => ({ drafts: { ...s.drafts, [id]: d } })),

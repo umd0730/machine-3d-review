@@ -204,7 +204,7 @@ const runningAt = (schedule: Schedule, t: number) => {
   return names.length ? `${names.join('')}の動作中` : '動作中の工程なし';
 };
 
-function hitSection(req: HitRequest, no: number, { doc, schedule }: ReviewPromptInput): string {
+export function hitSection(req: HitRequest, no: number, { doc, schedule }: Pick<ReviewPromptInput, 'doc' | 'schedule'>): string {
   const { hit } = req;
   const name = (id: string) => doc.nodes.find((n) => n.id === id)?.name ?? '部品';
   return [
@@ -217,7 +217,7 @@ function hitSection(req: HitRequest, no: number, { doc, schedule }: ReviewPrompt
   ].join('\n');
 }
 
-function reviewSection(r: Review, req: ReviewRequest, input: ReviewPromptInput): string {
+export function reviewSection(r: Review, req: ReviewRequest, input: Pick<ReviewPromptInput, 'doc' | 'schedule' | 'poseIndex'>): string {
   const { doc, schedule, poseIndex } = input;
   const map = nodeMap(doc.nodes);
   const p = new Vector3(...r.anchor.local).applyMatrix4(frameWorldMatrix(map, r.anchor.nodeId, poseIndex, r.time));
@@ -234,6 +234,12 @@ function reviewSection(r: Review, req: ReviewRequest, input: ReviewPromptInput):
   return lines.join('\n');
 }
 
+/** 依頼の内容の呼び方。topic は載せた内容の種類、subject は1件ごとの呼び名。 */
+export function requestWords({ requests, hits = [], note = '' }: Pick<ReviewPromptInput, 'requests' | 'hits' | 'note'>) {
+  const topic = [requests.length ? 'レビュー指摘' : '', hits.length ? '干渉の確認結果' : '', !(requests.length + hits.length) || note.trim() ? '要望' : ''].filter(Boolean).join('・');
+  return { topic, subject: hits.length || !requests.length ? '依頼' : '指摘' };
+}
+
 export function buildReviewPrompt(input: ReviewPromptInput): string {
   const { doc, schedule, requests, hits = [], note = '', policy, lookup, now } = input;
   const all = [...requests, ...hits];
@@ -244,8 +250,7 @@ export function buildReviewPrompt(input: ReviewPromptInput): string {
   // 対象を選ばず要望だけを書いた場合は、どちらも変えられるようにする
   const model = !all.length || all.some((r) => r.scope !== 'motion');
   const motion = !all.length || all.some((r) => r.scope !== 'model');
-  const topic = [requests.length ? 'レビュー指摘' : '', hits.length ? '干渉の確認結果' : '', !all.length || note.trim() ? '要望' : ''].filter(Boolean).join('・');
-  const subject = hits.length || !requests.length ? '依頼' : '指摘';
+  const { topic, subject } = requestWords(input);
   const kinds = new Set<NodeKind>(nodes.map((n) => n.kind));
   if (model) (['box', 'cylinder'] as const).forEach((k) => kinds.add(k));
   const target = doc.scenario.targetCycleTime;
@@ -368,7 +373,8 @@ export const emptyNewMachineForm = (): NewMachineForm => ({
   policy: 'ask',
 });
 
-export function buildNewMachinePrompt(f: NewMachineForm, now: Date): string {
+/** 入力された条件と、未定の項目。 */
+export function newMachineBrief(f: NewMachineForm): string[] {
   const t = (s: string) => s.trim();
   const known: string[] = [];
   const unknown: string[] = [];
@@ -388,7 +394,20 @@ export function buildNewMachinePrompt(f: NewMachineForm, now: Date): string {
   if (parts.length === 0) unknown.push('主な部品');
   for (const p of parts) if (!t(p.size)) unknown.push(`${t(p.name) || '名前なしの部品'}の寸法`);
   if (!t(f.motion)) unknown.push('動作の順番');
+  return [
+    `# 装置\n${t(f.overview) || '未定'}`,
+    known.length ? `# 決まっている条件\n${known.map((x) => `- ${x}`).join('\n')}` : '',
+    parts.length
+      ? `# 主な部品\n${parts
+          .map((p) => `- ${t(p.name) || '名前なし'}${t(p.size) ? `：幅×奥行×高さ ${t(p.size)} mm` : ''}${t(p.note) ? `（${t(p.note)}）` : ''}`)
+          .join('\n')}\n必要な部品が足りなければ追加してください。`
+      : '',
+    t(f.motion) ? `# 動作の順番\n${t(f.motion)}` : '',
+    unknown.length ? `# 未定の項目\n${unknown.map((x) => `- ${x}`).join('\n')}` : '',
+  ].filter(Boolean);
+}
 
+export function buildNewMachinePrompt(f: NewMachineForm, now: Date): string {
   const steps =
     f.policy === 'ask'
       ? `1. 「未定の項目」のうち、装置の構成や大きさが変わるものを、作り始める前に質問する。
@@ -403,15 +422,7 @@ export function buildNewMachinePrompt(f: NewMachineForm, now: Date): string {
       `# 依頼
 次の産業用設備の3Dモデルと動作データを作成してください。
 構想検討用なので、ねじや配線などの細部は不要です。`,
-      `# 装置\n${t(f.overview) || '未定'}`,
-      known.length ? `# 決まっている条件\n${known.map((x) => `- ${x}`).join('\n')}` : '',
-      parts.length
-        ? `# 主な部品\n${parts
-            .map((p) => `- ${t(p.name) || '名前なし'}${t(p.size) ? `：幅×奥行×高さ ${t(p.size)} mm` : ''}${t(p.note) ? `（${t(p.note)}）` : ''}`)
-            .join('\n')}\n必要な部品が足りなければ追加してください。`
-        : '',
-      t(f.motion) ? `# 動作の順番\n${t(f.motion)}` : '',
-      unknown.length ? `# 未定の項目\n${unknown.map((x) => `- ${x}`).join('\n')}` : '',
+      ...newMachineBrief(f),
       `# 進め方
 ${steps}
 3. 作成前に、部品どうしが重なったり宙に浮いたりしないか、動作中にぶつからないかを座標で確認する。`,

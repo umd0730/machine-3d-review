@@ -50,7 +50,7 @@ go vet ./internal/... && go test ./internal/...
 | `frontend/src/domain/` | データ型、旧形式の変換、速度プロファイル、スケジュール計算、姿勢計算、密着の計算、ロボットの関節角と経路、部品構成操作、CADへの引き継ぎ、干渉確認と「要対応」の集計、案の分岐と比較（純関数） |
 | `frontend/src/store/` | ドキュメント（Undo/Redo）、画面状態、最近の色、CADへの引き継ぎ、案の比較、AI・MCP状態、設定 |
 | `frontend/src/ai/` | AIへの指示文生成、形状のテキスト化、AI変更データの検査と反映（純関数） |
-| `frontend/src/mcp/` | MCP ツールの定義・処理、AIクライアントごとの接続設定生成 |
+| `frontend/src/mcp/` | MCP ツールの定義・処理、AIクライアントごとの接続設定生成、直接操作の指示文生成 |
 | `frontend/src/viewport/` | 3D表示（React Three Fiber）、ギズモ、面合わせと密着の表示、動作とロボット位置のガイド、コメントピン、撮影、配置計算、案を並べる描画 |
 | `frontend/src/ui/`, `frontend/src/app/` | 画面部品と操作コマンド・レビューと比較の干渉確認・自動復旧タイマー |
 | `frontend/src/importers/` | CAD取込（STEP は Web Worker で読み込み） |
@@ -106,7 +106,7 @@ assets/<sha256先頭16桁>.<拡張子>    取り込んだCADファイル（内�
 
 ## 拡張の受け口
 
-- **AIによるモデル生成・更新**：`frontend/src/ai/result.ts` の `buildAiPlan` が、AIの変更データ（`machine-review-ai-result` 形式）を検査して文書へ反映します。API 等で直接つなぐ場合も同じ形式を利用できます。指示文の正は `frontend/src/ai/prompt.ts` です。
+- **AIによるモデル生成・更新**：`frontend/src/ai/result.ts` の `buildAiPlan` が、AIの変更データ（`machine-review-ai-result` 形式）を検査して文書へ反映します。API 等で直接つなぐ場合も同じ形式を利用できます。指示文の正は `frontend/src/ai/prompt.ts` です。直接操作（MCP）の指示文は `frontend/src/mcp/prompt.ts` で作り、依頼の内容の部分は共通です。ツールの名前や使い方を変えたときは、こちらも見直してください。
 - **MCP ツールの追加**：`frontend/src/mcp/tools/` に名前・説明・入力スキーマ・処理を1件追加すると、起動時に Go 側へ自動登録されます（Go 側の変更は不要）。文書を変更するツールは `editTool` で作ると、`revision` 照合・履歴登録・画面通知が共通で付きます。
 - **接続する AI クライアントの追加**：`frontend/src/mcp/clients.ts` の一覧に追加します。
 - **干渉確認**：計算は `frontend/src/domain/interference.ts`、形状の取り出しと時間の上限は `frontend/src/viewport/interferenceCheck.ts` にあり、レビュー・案の比較・MCP ツールが同じ計算を使います。結果は文書に保存せず、形・配置・表示・動きが変わると調べ直します（`frontend/src/app/checkKey.ts`）。

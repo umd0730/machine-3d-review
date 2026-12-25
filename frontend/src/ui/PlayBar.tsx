@@ -201,7 +201,7 @@ export function useHitBands(): Band[] {
   }, [statuses, selected, nodes]);
 }
 
-/** 画面の下端の再生バー（モデル作成・レビュー・AIに頼む）。 */
+/** 画面の下端の再生バー（モデル作成・レビュー・AI）。 */
 export function PlayBar() {
   const schedule = useDocument((s) => s.schedule);
   const reviewing = useUi((s) => s.mode === 'review');

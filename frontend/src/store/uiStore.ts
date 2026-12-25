@@ -46,7 +46,7 @@ interface UiState {
   /** 詳細のパネル（部品・工程の設定）を出しているか */
   rightOpen: boolean;
   modelPanel: ModelPanel;
-  /** 「AIに頼む」を右に開いているか */
+  /** AI のパネルを右に開いているか */
   aiOpen: boolean;
   /** 「ロボットで取って置く」の入力中 */
   pickPlaceOpen: boolean;
