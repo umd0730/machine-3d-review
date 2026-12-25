@@ -171,6 +171,24 @@ test('AI：新しい装置の指示を作り、GLBと動作データから新し
   await expect(page.getByText('PUSHER_ROD_PAD', { exact: true }).first()).toBeVisible();
 });
 
+test('AI：新しい装置の開始画面から、回答の取り込みと直接操作（MCP）のどちらでも始められる', async ({ page }) => {
+  // 最小のウィンドウでも、すべての始め方が見える
+  await page.setViewportSize({ width: 1200, height: 720 });
+  await page.getByTestId('file-menu').click();
+  await page.getByText('新しい装置', { exact: true }).click();
+  await expect(page.getByTestId('empty-ai-mcp')).toBeInViewport({ ratio: 1 });
+  await expect(page.getByTestId('empty-sample')).toBeInViewport({ ratio: 1 });
+  await shot(page, 'empty-small');
+  await page.getByTestId('empty-ai-mcp').click();
+  await expect(page.getByTestId('ai-method-mcp')).toHaveAttribute('aria-checked', 'true');
+  await expect(page.getByTestId('ai-mcp-status')).toContainText('停止中');
+  await expect(page.getByTestId('ai-copy')).toBeEnabled();
+  await shot(page, 'empty-mcp');
+  await page.getByTestId('ai-close').click();
+  await page.getByTestId('empty-ai-new').click();
+  await expect(page.getByTestId('ai-method-paste')).toHaveAttribute('aria-checked', 'true');
+});
+
 test('AI：指摘の詳細から1件だけ依頼し、入力中に背後の操作が起きない', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.getByTestId('mode-review').click();
@@ -184,4 +202,72 @@ test('AI：指摘の詳細から1件だけ依頼し、入力中に背後の操�
   await expect(page.getByTestId('ai-note')).toHaveValue('c f [ ');
   await page.getByTestId('ai-close').click();
   await expect(page.getByTestId('review-detail')).toBeVisible();
+});
+
+const clipboard = (page: Page) => page.evaluate(() => navigator.clipboard.readText());
+/** 指示に書いたツールが、すべて実在するか */
+const expectKnownTools = async (page: Page, prompt: string) => {
+  const names = await page.evaluate(() => (window as unknown as { __machineReviewMcp: { catalog: { tools: { name: string }[] } } }).__machineReviewMcp.catalog.tools.map((t) => t.name));
+  const used = prompt.match(/\b[a-z]+_[a-z_]+/g) ?? [];
+  expect(used.length).toBeGreaterThan(4);
+  expect(used.filter((n) => !names.includes(n))).toEqual([]);
+};
+
+test('AI：直接操作（MCP）を選ぶと、受付の状態を確かめて専用の指示を渡せる', async ({ page }) => {
+  await page.getByTestId('ai-open').click();
+  // 受付が止まっている間は、回答を取り込む流れから始める
+  await expect(page.getByTestId('ai-method-paste')).toHaveAttribute('aria-checked', 'true');
+  await expect(page.getByTestId('ai-mcp-status')).toHaveCount(0);
+  await page.getByTestId('ai-note').fill('ワークの通り道は変えない');
+  await page.getByTestId('ai-import-files').setInputFiles({ name: 'answer.json', mimeType: 'application/json', buffer: Buffer.from(result({})) });
+  await page.getByTestId('ai-preview').click();
+  await page.getByTestId('ai-prompt').fill('手で直した指示');
+
+  await page.getByTestId('ai-method-mcp').click();
+  await expect(page.getByTestId('ai-mcp-status')).toContainText('停止中');
+  await expect(page.getByTestId('ai-import-text')).toBeHidden();
+  await expect(page.getByTestId('ai-save-prompt')).toHaveCount(0);
+  await shot(page, 'ai-mcp-stopped');
+  await page.getByTestId('ai-settings').click();
+  await page.getByTestId('mcp-toggle').click();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('ai-mcp-status')).toContainText('受付中');
+
+  const prompt = page.getByTestId('ai-prompt');
+  await expect(prompt).toHaveValue(/get_project[\s\S]*apply_changes[\s\S]*check_interference/);
+  await expect(prompt).toHaveValue(/# 指摘 #1[\s\S]*レビューの id：[\s\S]*ワークの通り道は変えない/);
+  await expect(prompt).not.toHaveValue(/machine-review-ai-result|手で直した指示/);
+  await expectKnownTools(page, await prompt.inputValue());
+  await page.getByTestId('ai-copy').click();
+  await expect(page.getByTestId('ai-copy')).toHaveAttribute('data-state', 'done');
+  expect(await clipboard(page)).toBe(await prompt.inputValue());
+
+  // AIが操作すると、パネルを開いたまま分かる
+  await expect(page.getByTestId('ai-mcp-activity')).toHaveText('AIからの操作はまだありません');
+  await page.evaluate(() => (window as unknown as { __machineReviewMcp: { call: (t: string, a: object) => Promise<unknown> } }).__machineReviewMcp.call('get_project', {}));
+  await expect(page.getByTestId('ai-mcp-activity')).toContainText('最後の操作：プロジェクトの概要を取得');
+  await shot(page, 'ai-mcp');
+
+  // 戻しても、手直しと選んだファイルは残る
+  await page.getByTestId('ai-method-paste').click();
+  await expect(prompt).toHaveValue('手で直した指示');
+  await expect(page.getByText('answer.json', { exact: true })).toBeVisible();
+});
+
+test('AI：直接操作で新しい装置を作るときは、今の装置に混ざらないよう先に新しい装置を開かせる', async ({ page }) => {
+  await page.getByTestId('ai-open').click();
+  await page.getByTestId('ai-task-new').click();
+  await page.getByTestId('ai-overview').fill('ワークを押し出す装置');
+  await expect(page.getByTestId('ai-copy')).toBeEnabled();
+  await page.getByTestId('ai-method-mcp').click();
+  await expect(page.getByTestId('ai-copy')).toBeDisabled();
+  await shot(page, 'ai-mcp-new-blocked');
+  await page.getByTestId('ai-open-empty').click();
+  await expect(page.getByTestId('ai-open-empty')).toHaveCount(0);
+  await expect(page.getByTestId('ai-overview')).toHaveValue('ワークを押し出す装置');
+  await page.getByTestId('ai-copy').click();
+  await expect(page.getByTestId('ai-copy')).toHaveAttribute('data-state', 'done');
+  expect(await clipboard(page)).toMatch(/部品と工程が0件か確かめる[\s\S]*apply_changes/);
+  await expectKnownTools(page, await clipboard(page));
+  await shot(page, 'ai-mcp-new');
 });

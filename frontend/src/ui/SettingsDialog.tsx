@@ -8,7 +8,8 @@ import { getSetting, setSetting } from '../store/settings';
 import { useUi } from '../store/uiStore';
 import { confirm } from './feedback';
 import { Modal } from './HelpDialog';
-import { Btn, inputClass, Tag } from './kit';
+import { Btn, inputClass } from './kit';
+import { McpActivity, McpTag } from './mcpStatus';
 import { Note } from './Note';
 import { DisclosureSection, InkToggle, MorphPillButton, SelectMenu, SlidingTabs } from './primitives';
 
@@ -16,17 +17,14 @@ const HIDDEN = '••••••••••••';
 const HEADING = 'text-[13px] font-semibold text-text';
 const ROW = 'border-t border-line px-5 py-3.5 first:border-t-0';
 
-function StatusLine({ status }: { status: McpStatus }) {
-  const last = useMcp((s) => s.lastActivity);
+function StatusLine() {
   return (
     <div className="mt-3 flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-[12px] text-text-3">
       <span role="status" data-testid="mcp-status">
-        <Tag tone={status.running ? 'ok' : status.enabled ? 'err' : 'none'}>{status.running ? '受付中' : status.enabled ? '受付できません' : '停止中'}</Tag>
+        <McpTag />
       </span>
       <span data-testid="mcp-activity">
-        {last
-          ? `最後の操作：${last.title}（${new Date(last.at).toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' })}）`
-          : 'AIからの操作はまだありません'}
+        <McpActivity />
       </span>
     </div>
   );
@@ -248,7 +246,7 @@ function Dialog() {
         ) : null}
         {status ? (
           <>
-            <StatusLine status={status} />
+            <StatusLine />
             <ClientSetup status={status} />
           </>
         ) : null}

@@ -1,7 +1,8 @@
-// AIに頼む：直してほしいことを選ぶ → 指示を渡す → 回答を取り込む、を右の1枚のパネルで行う。
-import { ArrowLeft20Regular, Copy20Regular, Dismiss16Regular, Dismiss20Regular, DocumentAdd20Regular, PlugConnected20Regular, Save20Regular, TextDescription20Regular } from '@fluentui/react-icons';
+// AI：頼むことを選ぶ → 指示を渡す → 回答を取り込む（または、直接操作の結果を確かめる）、を右の1枚のパネルで行う。
+import { ArrowLeft20Regular, Copy20Regular, Dismiss16Regular, Dismiss20Regular, DocumentAdd20Regular, Save20Regular, TextDescription20Regular } from '@fluentui/react-icons';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { applyAiResult, currentLookup, prepareAiResult, previewAiResult, type AiInputFile, type PreparedAiResult } from '../app/aiCommands';
+import { newProject } from '../app/commands';
 import { hitTitle, runCheck, useCheck, useCheckSummary } from '../app/reviewCheck';
 import { buildNewMachinePrompt, buildReviewPrompt, SCOPE_LABEL, SHAPE_INPUT_FILE, shapeNodes, type ChangeScope, type NewMachineForm, type UnknownPolicy } from '../ai/prompt';
 import { buildFixPrompt, type AiPlan } from '../ai/result';
@@ -10,12 +11,14 @@ import { backend, errorMessage } from '../backend';
 import type { Hit } from '../domain/hits';
 import type { Review } from '../domain/types';
 import { useAssets } from '../importers/assetStore';
-import { useAi, type AiTask, type ReviewDraft } from '../store/aiStore';
+import { buildMcpFixPrompt, buildMcpNewPrompt } from '../mcp/prompt';
+import { useAi, type AiMethod, type AiTask, type ReviewDraft } from '../store/aiStore';
 import { useDocument } from '../store/documentStore';
 import { useMcp } from '../store/mcpStore';
 import { useUi } from '../store/uiStore';
-import { useDock, useDockState } from '../viewport/dock';
+import { isEmptyDoc, useDock, useDockState } from '../viewport/dock';
 import { areaClass, Btn, Dock, Field, helpClass, IconBtn, inputClass, PanelHead, Sec, Tag } from './kit';
+import { McpActivity, McpTag } from './mcpStatus';
 import { Note } from './Note';
 import { DisclosureSection, MorphPillButton, SelectMenu, SlidingTabs } from './primitives';
 
@@ -239,10 +242,44 @@ function NewForm() {
 const LONG_PROMPT = 7000;
 const formatSize = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1000))} KB`);
 
-function GivePrompt({ generated, disabled, shape }: { generated: string; disabled?: string; shape?: { text: string; partCount: number } | null }) {
+/** 結果の受け取り方。選ぶまでは、直接操作を受け付けているかどうかで決める。 */
+const useMethod = (): AiMethod => {
+  const chosen = useAi((s) => s.method);
+  const enabled = useMcp((s) => !!s.status?.enabled);
+  return chosen ?? (enabled ? 'mcp' : 'paste');
+};
+
+/** 直接操作の受付の状態。止まっていれば、指示を渡す前に設定へ案内する。 */
+function McpReady() {
+  const status = useMcp((s) => s.status);
+  return (
+    <div className="mt-2.5 flex items-center gap-2.5 rounded-lg border border-line-2 bg-panel-2 px-3 py-2">
+      <span role="status" data-testid="ai-mcp-status" className="flex min-w-0 flex-1 items-center gap-2.5 text-[12px] leading-snug text-text-2">
+        <McpTag />
+        {status?.running ? 'このPCのAIからの接続' : status?.enabled ? '設定で理由を確かめてください。' : '先に受付を始め、使うAIに接続を登録してください。'}
+      </span>
+      <Btn small testId="ai-settings" onClick={() => useUi.getState().setSettingsOpen(true)}>
+        接続の設定
+      </Btn>
+    </div>
+  );
+}
+
+interface Prompt {
+  text: string;
+  /** 指示を渡せない理由と、その解消方法 */
+  blocked?: ReactNode;
+}
+
+function GivePrompt({ prompts, shape }: { prompts: Record<AiMethod, Prompt>; shape?: { text: string; partCount: number } | null }) {
+  const method = useMethod();
+  const { text: generated, blocked } = prompts[method];
+  const disabled = !!blocked;
   const [open, setOpen] = useState(false);
-  // 手で直した後は、上の選択で上書きしない
-  const [edited, setEdited] = useState<string | null>(null);
+  // 手で直した後は、上の選択で上書きしない。受け取り方ごとに指示が違うため、別々に持つ
+  const [edits, setEdits] = useState<Record<AiMethod, string | null>>({ paste: null, mcp: null });
+  const edited = edits[method];
+  const setEdited = (v: string | null) => setEdits((e) => ({ ...e, [method]: v }));
   const [copiedText, setCopiedText] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const text = edited ?? generated;
@@ -255,11 +292,25 @@ function GivePrompt({ generated, disabled, shape }: { generated: string; disable
     }
   };
   return (
-    <Step no={2} title="指示をAIに渡す" aside="外部へは自動で送りません">
-      <div className="flex flex-wrap gap-2">
+    <Step no={2} title="指示をAIに渡す">
+      <SlidingTabs<AiMethod>
+        ariaLabel="結果の受け取り方"
+        role="radiogroup"
+        size="sm"
+        fullWidth
+        value={method}
+        onChange={(m) => useAi.getState().setMethod(m)}
+        items={[
+          { value: 'paste', label: '回答を取り込む', testId: 'ai-method-paste' },
+          { value: 'mcp', label: '直接操作させる（MCP）', testId: 'ai-method-mcp' },
+        ]}
+      />
+      <p className={`mt-1.5 ${helpClass}`}>{method === 'mcp' ? 'Claude Code・Codexなど向け。AIが、開いている装置を直接変えます。' : 'Copilotなど向け。アプリはAIと通信しません。'}</p>
+      {method === 'mcp' ? <McpReady /> : null}
+      <div className="mt-2.5 flex flex-wrap gap-2">
         <MorphPillButton
           testId="ai-copy"
-          disabled={!!disabled}
+          disabled={disabled}
           // コピー後に内容が変わったら「コピーしました」を消す
           state={copiedText === text ? 'done' : 'idle'}
           idleLabel="指示をコピー"
@@ -267,14 +318,16 @@ function GivePrompt({ generated, disabled, shape }: { generated: string; disable
           idleIcon={<Copy20Regular className="h-[18px] w-[18px]" />}
           onClick={() => void run('コピー', async () => backend.copyText(text).then(() => setCopiedText(text)))}
         />
-        <Btn testId="ai-preview" on={open} aria-expanded={open} disabled={!!disabled} icon={<TextDescription20Regular />} onClick={() => setOpen(!open)}>
+        <Btn testId="ai-preview" on={open} aria-expanded={open} disabled={disabled} icon={<TextDescription20Regular />} onClick={() => setOpen(!open)}>
           中身を見る・直す
         </Btn>
-        <Btn testId="ai-save-prompt" disabled={!!disabled} icon={<Save20Regular />} onClick={() => void run('保存', () => backend.saveText(text, 'ai-prompt.txt'))}>
-          テキストで保存
-        </Btn>
+        {method === 'paste' ? (
+          <Btn testId="ai-save-prompt" disabled={disabled} icon={<Save20Regular />} onClick={() => void run('保存', () => backend.saveText(text, 'ai-prompt.txt'))}>
+            テキストで保存
+          </Btn>
+        ) : null}
       </div>
-      {disabled ? <p className={`mt-2 ${helpClass}`}>{disabled}</p> : null}
+      {blocked ? <div className={`mt-2 ${helpClass}`}>{blocked}</div> : null}
       {edited !== null ? (
         <Note>
           手で直した指示を使っています。上の選択を変えても反映されません。
@@ -288,11 +341,11 @@ function GivePrompt({ generated, disabled, shape }: { generated: string; disable
           <textarea data-testid="ai-prompt" aria-label="AIへの指示" spellCheck={false} rows={14} value={text} onChange={(e) => setEdited(e.target.value)} onKeyDown={(e) => e.stopPropagation()} className={`${areaClass} thin-scroll mt-2.5 font-mono !text-[12px]`} />
           <p className={`mt-1 ${helpClass}`}>
             <span className="num">{text.length.toLocaleString()}</span> 文字
-            {text.length > LONG_PROMPT ? '。入力欄に収まらないときは、テキストで保存して添付し「添付の指示に従ってください」と送ってください。' : ''}
+            {method === 'paste' && text.length > LONG_PROMPT ? '。入力欄に収まらないときは、テキストで保存して添付し「添付の指示に従ってください」と送ってください。' : ''}
           </p>
         </>
       ) : null}
-      {shape && !disabled ? (
+      {method === 'paste' && shape && !disabled ? (
         <div data-testid="ai-shape" className="mt-2.5 rounded-lg border border-line-2 bg-panel-2 px-3 py-2.5">
           <p className="text-[12px] leading-relaxed text-text-2">
             取り込んだCADの部品 {shape.partCount} 個を含みます。形状ファイル（{formatSize(shape.text.length)}）も保存して、指示と一緒に渡してください。
@@ -317,17 +370,20 @@ function FixTask() {
   const targets = useTargets();
   const { chosen } = targets;
   const [now] = useState(() => new Date());
-  const { prompt, shape } = useMemo(() => {
+  const { paste, mcp, shape } = useMemo(() => {
     void entries; // 形状の読込が終わったら作り直す
     const lookup = currentLookup();
     const draft = (t: Target) => drafts[t.id] ?? defaultDraft(t);
     const requests = chosen.flatMap((t) => ('review' in t ? [{ reviewId: t.id, ...draft(t) }] : []));
     const hits = chosen.flatMap((t) => ('hit' in t ? [{ hit: t.hit, ...draft(t) }] : []));
+    const input = { doc, schedule, poseIndex, requests, hits, note, policy };
     return {
-      prompt: buildReviewPrompt({ doc, schedule, poseIndex, requests, hits, note, policy, lookup, now }),
+      paste: buildReviewPrompt({ ...input, lookup, now }),
+      mcp: buildMcpFixPrompt(input),
       shape: buildShapeText(shapeNodes(doc, [...requests, ...hits], lookup), lookup),
     };
   }, [doc, schedule, poseIndex, chosen, drafts, policy, note, entries, now]);
+  const blocked = chosen.length || note.trim() ? undefined : '直してほしいことを選ぶか、補足に書くと、指示を作れます。';
   return (
     <>
       <PickTargets targets={targets} />
@@ -341,18 +397,35 @@ function FixTask() {
         ]}
         onChange={(p) => useAi.getState().setPolicy(p)}
       />
-      <GivePrompt generated={prompt} shape={shape} disabled={chosen.length || note.trim() ? undefined : '直してほしいことを選ぶか、補足に書くと、指示を作れます。'} />
+      <GivePrompt prompts={{ paste: { text: paste, blocked }, mcp: { text: mcp, blocked } }} shape={shape} />
     </>
   );
+}
+
+/** 新しい装置を開くとパネルは閉じるため、開けたときは続きから入力できるよう開き直す。 */
+async function openEmpty() {
+  await newProject();
+  if (isEmptyDoc()) useAi.getState().open('new');
 }
 
 function NewTask() {
   const f = useAi((s) => s.newForm);
   const [now] = useState(() => new Date());
+  // 直接操作では新しい装置を開けないため、今の装置に混ざらないよう、利用者に先に開いてもらう
+  const occupied = useDocument((s) => s.doc.nodes.length + s.doc.scenario.actions.length > 0);
+  const blocked = occupied ? (
+    <>
+      <p>直接操作では、開いている装置に部品が加わります。別の装置として作るには、先に新しい装置を開いてください。上の入力は残ります。</p>
+      <Btn small testId="ai-open-empty" className="mt-2" icon={<DocumentAdd20Regular />} onClick={() => void openEmpty()}>
+        新しい装置を開く
+      </Btn>
+    </>
+  ) : undefined;
+  const prompts = useMemo(() => ({ paste: buildNewMachinePrompt(f, now), mcp: buildMcpNewPrompt(f) }), [f, now]);
   return (
     <>
       <NewForm />
-      <GivePrompt generated={useMemo(() => buildNewMachinePrompt(f, now), [f, now])} />
+      <GivePrompt prompts={{ paste: { text: prompts.paste }, mcp: { text: prompts.mcp, blocked } }} />
     </>
   );
 }
@@ -587,12 +660,25 @@ function TakeAnswer({ onPrepared }: { onPrepared: (p: PreparedAiResult) => void 
   );
 }
 
+// ---------------- ③ 直接操作の結果を確かめる ----------------
+
+function WatchResult() {
+  return (
+    <Step no={3} title="画面で結果を確かめる">
+      <p role="status" data-testid="ai-mcp-activity" className="text-[13px] text-text">
+        <McpActivity />
+      </p>
+      <p className={`mt-1 ${helpClass}`}>変更はすぐ画面に反映され、1回ごとに「元に戻す」（Ctrl+Z）で戻せます。保存は、確かめてから自分で行ってください。</p>
+    </Step>
+  );
+}
+
 export function AiDock() {
   const { right } = useDock();
   const { empty } = useDockState();
   const wanted = useAi((s) => s.task);
   const task: AiTask = empty ? 'new' : wanted;
-  const mcp = useMcp((s) => s.status);
+  const method = useMethod();
   const [prepared, setPrepared] = useState<PreparedAiResult | null>(null);
   const root = useRef<HTMLDivElement>(null);
 
@@ -611,9 +697,9 @@ export function AiDock() {
   const close = () => useAi.getState().close();
   if (prepared) return <PlanPanel prepared={prepared} onBack={() => setPrepared(null)} onDone={close} />;
   return (
-    <Dock side="right" width={right} label="AIに頼む" testId="ai-dock">
+    <Dock side="right" width={right} label="AI" testId="ai-dock">
       <div ref={root} tabIndex={-1} className="flex min-h-0 flex-1 flex-col outline-none">
-        <PanelHead title="AIに頼む">
+        <PanelHead title="AI">
           <IconBtn testId="ai-close" label="閉じる" onClick={close}>
             <Dismiss20Regular />
           </IconBtn>
@@ -636,17 +722,11 @@ export function AiDock() {
         )}
         <div className="thin-scroll min-h-0 flex-1 overflow-y-auto">
           {task === 'fix' ? <FixTask /> : <NewTask />}
-          <TakeAnswer onPrepared={setPrepared} />
-        </div>
-        <div className="flex shrink-0 items-center gap-2.5 border-t border-line px-4 py-2.5">
-          <PlugConnected20Regular className="shrink-0 text-text-2" />
-          <span className="min-w-0 flex-1 truncate text-[12px] text-text-3" title="このPCのAIに直接操作させる（MCP）">
-            このPCのAIに直接操作させる（MCP）
-          </span>
-          <Tag tone={mcp?.running ? 'ok' : mcp?.enabled ? 'err' : 'none'}>{mcp?.running ? '受付中' : mcp?.enabled ? '受付できません' : '停止中'}</Tag>
-          <Btn small testId="ai-settings" onClick={() => useUi.getState().setSettingsOpen(true)}>
-            設定
-          </Btn>
+          {/* 切り替えても、選んだファイルを残す */}
+          <div hidden={method === 'mcp'} className="border-t border-line">
+            <TakeAnswer onPrepared={setPrepared} />
+          </div>
+          {method === 'mcp' ? <WatchResult /> : null}
         </div>
       </div>
     </Dock>

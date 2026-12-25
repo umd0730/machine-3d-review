@@ -228,14 +228,14 @@ function AiButton() {
       kind="quiet"
       testId="ai-open"
       on={on}
-      aria-label="AIに頼む"
+      aria-label="AI"
       aria-pressed={on}
-      title={`AIに頼む${state}`}
+      title={`AI：指示を作って渡し、結果を取り込むか、直接操作させます${state}`}
       icon={<Sparkle20Regular />}
       className="relative"
       onClick={() => (on ? useAi.getState().close() : useAi.getState().open(empty ? 'new' : undefined))}
     >
-      {narrow ? null : 'AIに頼む'}
+      {narrow ? null : 'AI'}
       {color ? <span aria-hidden data-testid="mcp-dot" className="absolute right-1 top-1 h-2 w-2 rounded-full" style={{ background: color }} /> : null}
     </Btn>
   );

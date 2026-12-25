@@ -35,7 +35,7 @@ it('指摘と干渉は、どちらか一方だけを選ぶ', () => {
   expect(S()).toMatchObject({ selectedReviewId: null, selectedHit: 'a|b' });
 });
 
-it('レビュー中とAIに頼む間は、部品を動かすツールを使えない', () => {
+it('レビュー中とAIのパネルを開いている間は、部品を動かすツールを使えない', () => {
   S().setMode('model');
   S().setTool('move');
   S().setMode('review');

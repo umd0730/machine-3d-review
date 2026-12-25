@@ -1,8 +1,8 @@
 // 部品のない新しい装置の画面：部品を置く・CADを取り込む・AIに作らせる・サンプルやファイルを開く。
-import { ArrowImport20Regular, ChevronRight16Regular, FolderOpen20Regular, History20Regular, SlideMultiple20Regular, Sparkle20Regular } from '@fluentui/react-icons';
+import { ArrowImport20Regular, ChevronRight16Regular, FolderOpen20Regular, History20Regular, PlugConnected20Regular, SlideMultiple20Regular, Sparkle20Regular } from '@fluentui/react-icons';
 import type { ReactNode } from 'react';
 import { importModels, newProject, openProject } from '../app/commands';
-import { useAi } from '../store/aiStore';
+import { useAi, type AiMethod } from '../store/aiStore';
 import { useDock } from '../viewport/dock';
 import { AddPalette } from './AddPalette';
 import { fileName, useRecent } from './Header';
@@ -21,6 +21,13 @@ function Way({ icon, title, note, testId, onClick }: { icon: ReactNode; title: s
   );
 }
 
+/** 選んだ受け取り方のまま、作りたい装置の入力へ進む。 */
+const startWithAi = (method: AiMethod) => {
+  const ai = useAi.getState();
+  ai.setMethod(method);
+  ai.open('new');
+};
+
 export function StartPanel() {
   const { left } = useDock();
   const recent = useRecent();
@@ -38,7 +45,8 @@ export function StartPanel() {
       >
         <h2 className="text-[16px] font-semibold text-text">ほかの始め方</h2>
         <Way testId="empty-import" icon={<ArrowImport20Regular />} title="CADを取り込む" note="STEP・GLB・STL・OBJ" onClick={() => importModels()} />
-        <Way testId="empty-ai-new" icon={<Sparkle20Regular />} title="AIに作らせる" note="作りたい装置を書くと、AIへの指示文を作ります" onClick={() => useAi.getState().open('new')} />
+        <Way testId="empty-ai-new" icon={<Sparkle20Regular />} title="AIの回答から作る" note="Copilotなど向け。返ってきた回答を取り込みます" onClick={() => startWithAi('paste')} />
+        <Way testId="empty-ai-mcp" icon={<PlugConnected20Regular />} title="AIに直接作らせる（MCP）" note="Claude Code・Codexなど向け。AIがこの画面に作ります" onClick={() => startWithAi('mcp')} />
         <Way testId="empty-sample" icon={<SlideMultiple20Regular />} title="サンプル装置を開く" note="押出し搬送ユニット。操作を試せます" onClick={() => newProject(true)} />
         <div className="mt-1.5 flex items-center">
           <h3 className="flex-1 text-[13px] font-semibold text-text">最近使ったファイル</h3>

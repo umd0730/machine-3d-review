@@ -105,7 +105,7 @@ function HitItem({ status: { hit, linked } }: { status: HitStatus }) {
           </Btn>
         )}
         <Btn small testId="hit-ai" icon={<Sparkle20Regular />} onClick={() => useAi.getState().open('fix', { hits: [hit.key] })}>
-          AIに頼む
+          AIで直す
         </Btn>
         {linked ? null : (
           <Btn small testId="hit-accept" title="実物では当たらない・許容できると確かめた干渉を、要対応から外します" onClick={() => acceptHit(hit)}>
@@ -190,7 +190,7 @@ function ReviewItem({ review }: { review: Review }) {
             視点を戻す
           </Btn>
           <Btn small testId="ai-from-review" icon={<Sparkle20Regular />} onClick={() => useAi.getState().open('fix', { reviews: [review.id] })}>
-            AIに頼む
+            AIで直す
           </Btn>
           <span className="flex-1" />
           <IconBtn small label="この指摘を削除" onClick={() => void deleteReview(review.id)}>
