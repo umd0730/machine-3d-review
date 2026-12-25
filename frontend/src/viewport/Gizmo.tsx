@@ -6,7 +6,7 @@ import { Box3, MathUtils, Matrix4, Vector3, type Group, type PerspectiveCamera }
 import { findSnap, mergeByNode, neighborsOf, touches, type PartBox, type Snap } from '../domain/contact';
 import { formatParams, isResizable, resizedParams } from '../domain/resize';
 import type { SceneNode } from '../domain/types';
-import { useDocument } from '../store/documentStore';
+import { dragKey, useDocument } from '../store/documentStore';
 import { useUi } from '../store/uiStore';
 import { topLevelIds } from '../domain/tree';
 import { matrixToTransform } from '../domain/pose';
@@ -276,7 +276,7 @@ function SingleGizmo() {
       size={0.85}
       onMouseDown={() => {
         if (tool === 'resize') {
-          drag.current = { base: { ...(node.params as unknown as Record<string, number>) }, key: `resize:${id}:${Date.now()}` };
+          drag.current = { base: { ...(node.params as unknown as Record<string, number>) }, key: dragKey(`resize:${id}`) };
           useUi.getState().setLiveEdit(formatParams(node, drag.current.base));
         } else {
           if (tool === 'move') startMove();

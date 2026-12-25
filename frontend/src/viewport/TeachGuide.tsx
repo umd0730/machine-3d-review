@@ -8,7 +8,7 @@ import { matrixToTransform, ownMatrix, ownMotion, withPose } from '../domain/pos
 import { motionToPose, pointPose, poseProblem, poseToMotion } from '../domain/robot';
 import { nodeMap } from '../domain/tree';
 import type { Action, RobotPoint } from '../domain/types';
-import { useDocument } from '../store/documentStore';
+import { dragKey, useDocument } from '../store/documentStore';
 import { useUi } from '../store/uiStore';
 import { collect, ownMovingSolids, subtree } from './assembly';
 import { gizmoSettings, SNAP } from './Gizmo';
@@ -92,7 +92,7 @@ function PoseHandle({ point, approach, base, upright }: { point: RobotPoint; app
           showY={!rotate || !upright}
           translationSnap={gizmoSettings.snap ? SNAP.move : null}
           rotationSnap={gizmoSettings.snap ? MathUtils.degToRad(SNAP.rotateDeg) : null}
-          onMouseDown={() => (drag.current = `teach:${Date.now()}`)}
+          onMouseDown={() => (drag.current = dragKey('teach'))}
           onObjectChange={onChange}
           onMouseUp={() => {
             drag.current = null;

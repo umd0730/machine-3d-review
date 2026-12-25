@@ -287,13 +287,42 @@ export function fromOcct(res: OcctResult, unitScale: number, rootName: string): 
   return { root, parts, partCount: parts.size, triangleCount, invalidTriangles };
 }
 
+/** 取込を続けてはいけない理由があるときの失敗。文面をそのまま利用者に見せる。 */
+class ImportRefused extends Error {}
+
+/** ネットワーク上の場所を指しているか。`//host/…` のような省略形も、ブラウザと同じ規則で見分ける。 */
+function isExternalUri(uri: unknown): boolean {
+  if (typeof uri !== 'string') return false;
+  const base = 'http://asset.invalid/';
+  try {
+    const url = new URL(uri, base);
+    return url.protocol !== 'data:' && url.origin !== new URL(base).origin;
+  } catch {
+    return true; // 接続先を判断できないものは読まない
+  }
+}
+
+/**
+ * 外部の URL を参照する glTF を、読み込みが始まる前に断る。
+ * three はファイルに書かれた URL へそのまま接続するため、取り込んだことが接続先に伝わってしまう。
+ */
+function refuseExternal(json: { buffers?: { uri?: unknown }[]; images?: { uri?: unknown }[] }) {
+  if (![...(json.buffers ?? []), ...(json.images ?? [])].some((x) => isExternalUri(x.uri))) return;
+  throw new ImportRefused('インターネットなど外部の場所にあるデータを参照しているため、接続せずに取込を中止しました。元のCADソフトなどで、形状と画像をすべて含む GLB に変換してから取り込んでください');
+}
+
 export async function parseModel(buffer: ArrayBuffer, format: AssetRef['format'], unitScale: number, rootName: string): Promise<ImportedModel> {
   switch (format) {
     case 'step':
       return fromOcct(await readStep(buffer), unitScale, rootName);
     case 'glb':
     case 'gltf': {
-      const gltf = await new GLTFLoader().parseAsync(buffer, '').catch((e: unknown) => {
+      const loader = new GLTFLoader().register((parser) => {
+        refuseExternal(parser.json);
+        return { name: 'refuse-external' };
+      });
+      const gltf = await loader.parseAsync(buffer, '').catch((e: unknown) => {
+        if (e instanceof ImportRefused) throw e;
         throw new Error(
           `glTF を解析できませんでした。外部ファイル（.bin・画像）を参照する .gltf は、GLB に変換してから取り込んでください（${String(e)}）`,
         );
