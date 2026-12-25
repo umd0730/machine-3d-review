@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { waitForSampleFrame } from './viewport';
 
 const samples = (name: string) => fileURLToPath(new URL(`../../samples/${name}`, import.meta.url));
 
@@ -515,6 +516,7 @@ for (const [name, boxes, warning] of [
 
 test('3D描画が停止したら、黙って黒くせずに知らせる', async ({ page }) => {
   await openSample(page);
+  await waitForSampleFrame(page);
   await page.getByTestId('viewport').locator('canvas').first().evaluate((c: HTMLCanvasElement) => c.getContext('webgl2')!.getExtension('WEBGL_lose_context')!.loseContext());
   await expect(page.getByText('3D表示が停止しました', { exact: true })).toBeVisible();
 });

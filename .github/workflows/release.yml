@@ -34,36 +34,44 @@ jobs:
             echo "::error::タグ（$GITHUB_REF_NAME）と build/config.yml・build/windows/info.json・build/windows/nsis/wails_tools.nsh のバージョンが一致しません。バージョンを合わせてから次のタグを打ってください。"
             exit 1
           fi
-      - uses: actions/setup-go@v6
-        with:
-          go-version-file: go.mod
       - uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: npm
           cache-dependency-path: frontend/package-lock.json
-      - name: Wails CLI を導入
-        run: go install github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0
-      - name: フロントエンドの依存関係を導入
-        working-directory: frontend
-        run: npm ci
-      - name: リリース前の検証（型・lint・単体テスト）
-        working-directory: frontend
-        run: |
-          npm run typecheck
-          npm run lint
-          npm test
-      - name: Go の単体テスト
-        run: go test ./internal/...
-      - name: NSIS（インストーラー作成ツール）を用意
+      - name: フロントエンドの準備と検証を開始
         shell: pwsh
         run: |
-          $dir = "${env:ProgramFiles(x86)}\NSIS"
-          if (-not (Test-Path "$dir\makensis.exe")) { choco install nsis -y --no-progress }
-          if (-not (Test-Path "$dir\makensis.exe")) { throw "makensis.exe が見つかりません" }
-          $dir | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
+          # Go のセットアップ中にも進める。次のステップまでに終了していても成功を判定できるようにする。
+          $command = 'call npm ci --prefer-offline --no-fund && call npm run typecheck && call npm run lint && call npm test'
+          $argsLine = '/d /c (' + $command + ' && echo ok> "%RUNNER_TEMP%\frontend.ok") > "%RUNNER_TEMP%\frontend.log" 2>&1'
+          $proc = Start-Process cmd.exe -ArgumentList $argsLine -WorkingDirectory frontend -PassThru
+          "FRONTEND_PID=$($proc.Id)" >> $env:GITHUB_ENV
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - name: Go と NSIS を準備して単体テストを実行
+        shell: bash
+        run: |
+          pwsh -NoProfile -Command '
+            $ErrorActionPreference = "Stop"
+            $dir = "${env:ProgramFiles(x86)}\NSIS"
+            if (-not (Test-Path "$dir\makensis.exe")) { choco install nsis -y --no-progress }
+            if (-not (Test-Path "$dir\makensis.exe")) { throw "makensis.exe が見つかりません" }
+            $dir | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
+          ' &
+          nsis_pid=$!
+          go install github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0
+          go test ./internal/...
+          wait "$nsis_pid"
+      - name: フロントエンドの検証結果を確認
+        shell: pwsh
+        run: |
+          Wait-Process -Id $env:FRONTEND_PID -ErrorAction SilentlyContinue
+          Get-Content "$env:RUNNER_TEMP\frontend.log"
+          if (-not (Test-Path "$env:RUNNER_TEMP\frontend.ok")) { throw "フロントエンドの準備または検証に失敗しました" }
       - name: ビルド（bin/machine3d-v<バージョン>-windows-amd64-installer.exe）
-        run: wails3 task windows:package ARCH=amd64
+        run: wails3 task windows:package ARCH=amd64 FRONTEND_DEPS_INSTALLED=true
       - name: 成果物名を決める
         id: meta
         shell: bash
@@ -100,4 +108,5 @@ jobs:
             bin/${{ steps.meta.outputs.name }}.exe
             bin/${{ steps.meta.outputs.name }}.exe.sha256
           if-no-files-found: error
+          compression-level: 0
           retention-days: 30

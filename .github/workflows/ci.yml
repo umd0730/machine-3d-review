@@ -10,13 +10,16 @@ on:
 permissions:
   contents: read
 
+env:
+  NODE_VERSION: '22'
+
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   frontend:
-    name: フロントエンド（型・lint・単体・E2E）
+    name: フロントエンド（型・lint・単体）
     runs-on: ubuntu-latest
     timeout-minutes: 30
     defaults:
@@ -26,10 +29,10 @@ jobs:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with:
-          node-version: 22
+          node-version: ${{ env.NODE_VERSION }}
           cache: npm
           cache-dependency-path: frontend/package-lock.json
-      - run: npm ci
+      - run: npm ci --prefer-offline --no-fund
       - name: 同梱ファイル（STEP 読込 WASM・ライセンス）を配置
         run: node scripts/copy-vendor.mjs
       - name: 型チェック
@@ -38,17 +41,73 @@ jobs:
         run: npm run lint
       - name: 単体テスト
         run: npm test
-      - name: Playwright のブラウザを導入
-        run: npx playwright install --with-deps chromium-headless-shell
+
+  e2e:
+    # 3D 描画は CPU 負荷が高いため、各ランナーは 1 ワーカーのままテスト単位で分ける。
+    name: E2E (${{ matrix.shard }}/${{ strategy.job-total }})
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v5
+      - name: E2E 用の依存関係を復元
+        id: modules
+        uses: actions/cache/restore@v5
+        with:
+          path: frontend/node_modules
+          key: e2e-${{ runner.os }}-${{ runner.arch }}-node${{ env.NODE_VERSION }}-${{ hashFiles('frontend/package*.json', 'frontend/.npmrc') }}
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          # node_modules を復元できたときは npm のダウンロードキャッシュも取得する必要はない。
+          cache: ${{ steps.modules.outputs.cache-hit != 'true' && 'npm' || '' }}
+          cache-dependency-path: frontend/package-lock.json
+      - if: steps.modules.outputs.cache-hit != 'true'
+        run: npm ci --prefer-offline --no-audit --no-fund
+      # 全ランナーで同じ内容を圧縮・送信しない。型・lint・単体のジョブは毎回 npm ci で検証する。
+      - name: E2E 用の依存関係を保存
+        if: matrix.shard == 1 && steps.modules.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: frontend/node_modules
+          key: ${{ steps.modules.outputs.cache-primary-key }}
+      - name: ブラウザ・日本語フォントの導入と本番ビルド
+        run: |
+          # Ubuntu ランナーの共有ライブラリを使い、全台での apt 更新を避ける。
+          npx playwright install chromium-headless-shell &
+          browser_pid=$!
+          (
+            # Playwright が導入する IPA ゴシックと同じ Ubuntu パッケージ。配布終了時は標準の導入に戻す。
+            font="$RUNNER_TEMP/ipa.deb"
+            if curl -fsSL --max-time 15 -o "$font" https://archive.ubuntu.com/ubuntu/pool/universe/f/fonts-ipafont/fonts-ipafont-gothic_00303-23ubuntu1_all.deb; then
+              echo "357e3b66847d7f906d50044e977077b81d6c5453c4a3beda06a1fd5621952cf7  $font" | sha256sum -c -
+              sudo dpkg -i "$font"
+            else
+              npx playwright install-deps chromium
+            fi
+          ) &
+          font_pid=$!
+          node scripts/copy-vendor.mjs
+          npx vite build
+          wait "$browser_pid"
+          wait "$font_pid"
       - name: E2E
-        run: npm run e2e
+        env:
+          E2E_PREVIEW: '1'
+        run: npm run e2e -- --fully-parallel --shard=${{ matrix.shard }}/${{ strategy.job-total }}
       - name: 失敗時のトレースを保存
         if: failure()
         # 保存容量の上限などで失敗しても、テスト結果の判定は E2E ステップで決まるため止めない
         continue-on-error: true
         uses: actions/upload-artifact@v5
         with:
-          name: playwright-test-results
+          name: playwright-test-results-${{ matrix.shard }}
           path: frontend/test-results/
           retention-days: 7
 

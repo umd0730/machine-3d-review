@@ -13,6 +13,9 @@ tasks:
   install:frontend:deps:
     summary: Install frontend dependencies
     run: once
+    # リリースで npm ci が成功済みの場合だけ、同じ依存関係の再インストールを省く。
+    status:
+      - test "{{.FRONTEND_DEPS_INSTALLED}}" = "true" && test -d frontend/node_modules
     cmds:
       - task: install:frontend:deps:{{.PACKAGE_MANAGER}}
 

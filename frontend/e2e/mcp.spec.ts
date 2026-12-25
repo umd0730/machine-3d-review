@@ -1,6 +1,7 @@
 // 外部 AI（MCP）のツールを、ブラウザ版バックエンドの窓口から呼んで確かめる。通信と認証は Go の単体テストで確かめる。
 import { expect, test, type Page } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
+import { waitForSampleFrame } from './viewport';
 
 interface Output {
   error?: string;
@@ -158,6 +159,7 @@ test('MCP：撮影は画面の時刻と視点を変えず、再生時刻の指�
 });
 
 test('MCP：干渉の時間帯を調べ、直した後に無くなったことを確かめられる', async ({ page }) => {
+  await waitForSampleFrame(page);
   const check = (args: object = {}) => read(page, 'check_interference', { partIds: ['sensor'], ...args });
   const pairs = (r: { interferences: { parts: { id: string }[] }[] }) => r.interferences.map((i) => i.parts.map((p) => p.id).join('-')).sort();
   const res = await check();
