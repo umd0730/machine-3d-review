@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 // @ts-expect-error Node の型定義は入れていない（テストの実行環境は Node）
 import { createRequire } from 'node:module';
 import { BoxGeometry, Vector3, type BufferGeometry } from 'three';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { transformMatrix } from '../domain/pose';
 import { nodesFromModel } from './assetStore';
 import { fromOcct, parseModel, type ImportedModel } from './loadModel';
@@ -213,5 +213,53 @@ describe('上の向き', () => {
     const find = (name: string) => [...m.parts.values()].find((p) => p.name === name)!;
     expect(find('PUSHER_UNIT').transform).toEqual({ position: [190, 560, 715], rotation: [0, 0, 0] });
     expect(find('CHUTE_ASSY_REV1').transform.position).toEqual([190, -300, 705]);
+  });
+});
+
+describe('外部の URL を参照する glTF', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  const DATA = `data:application/octet-stream;base64,${btoa('\0'.repeat(36))}`;
+  const doc = (bufferUri: string | undefined, imageUri?: string) => ({
+    asset: { version: '2.0' },
+    scene: 0,
+    scenes: [{ nodes: [0] }],
+    nodes: [{ mesh: 0 }],
+    meshes: [{ primitives: [{ attributes: { POSITION: 0 } }] }],
+    accessors: [{ bufferView: 0, componentType: 5126, count: 3, type: 'VEC3', min: [0, 0, 0], max: [0, 0, 0] }],
+    bufferViews: [{ buffer: 0, byteLength: 36 }],
+    buffers: [{ byteLength: 36, uri: bufferUri }],
+    ...(imageUri ? { images: [{ uri: imageUri }] } : {}),
+  });
+  /** 形状は中に持ち、画像だけを外部に置いた GLB。 */
+  const glbWithImage = (uri: string) => {
+    const text = JSON.stringify(doc(undefined, uri));
+    const json = new TextEncoder().encode(text.padEnd(Math.ceil(text.length / 4) * 4));
+    const out = new Uint8Array(12 + 8 + json.length + 8 + 36);
+    const v = new DataView(out.buffer);
+    [0x46546c67, 2, out.length, json.length, 0x4e4f534a].forEach((x, i) => v.setUint32(i * 4, x, true));
+    out.set(json, 20);
+    v.setUint32(20 + json.length, 36, true);
+    v.setUint32(24 + json.length, 0x004e4942, true);
+    return out.buffer;
+  };
+
+  it.each([
+    ['形状', 'gltf', encode(JSON.stringify(doc('https://example.com/a.bin')))],
+    ['画像', 'gltf', encode(JSON.stringify(doc(DATA, 'http://example.com/a.png')))],
+    ['省略形の URL', 'gltf', encode(JSON.stringify(doc('//example.com/a.bin')))],
+    ['逆斜線の URL', 'gltf', encode(JSON.stringify(doc('\\\\example.com\\a.bin')))],
+    ['GLB の画像', 'glb', glbWithImage('https://example.com/a.png')],
+  ] as const)('接続せずに中止し、理由と直し方を伝える（%s）', async (_name, format, buffer) => {
+    const fetch = vi.fn(() => Promise.reject(new Error('接続した')));
+    vi.stubGlobal('fetch', fetch);
+    await expect(parseModel(buffer, format, 1000, 'x')).rejects.toThrow(/^インターネットなど外部の場所.*GLB に変換/);
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('ファイルの中に埋め込んだデータは、これまでどおり取り込める', async () => {
+    vi.stubGlobal('ProgressEvent', Event); // three が読込の進み具合の通知に使うが、Node にはない
+    const m = await parseModel(encode(JSON.stringify(doc(DATA))), 'gltf', 1000, 'x');
+    expect(geometries(m)).toHaveLength(1);
   });
 });

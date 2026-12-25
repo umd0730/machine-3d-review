@@ -10,7 +10,7 @@ import { solidWorldMatrix } from '../domain/interference';
 import { axisVector, frameWorldMatrix } from '../domain/pose';
 import { nodeMap } from '../domain/tree';
 import type { Action } from '../domain/types';
-import { useDocument } from '../store/documentStore';
+import { dragKey, useDocument } from '../store/documentStore';
 import { useUi } from '../store/uiStore';
 import { isConveyor, movingSolids, nodeName, travelLimit, type TravelLimit } from './assembly';
 import { gizmoSettings } from './Gizmo';
@@ -139,7 +139,7 @@ function Handle({ action, guide }: { action: Action; guide: Guide }) {
     const at = amountAt(e.ray, guide);
     if (at === null) return;
     (e.target as Element).setPointerCapture(e.pointerId);
-    drag.current = { offset: action.distance - at, last: action.distance, key: `drag:${action.id}:${Date.now()}`, guide, limit: travelLimit(action) };
+    drag.current = { offset: action.distance - at, last: action.distance, key: dragKey(action.id), guide, limit: travelLimit(action) };
   };
   const onMove = (e: ThreeEvent<PointerEvent>) => {
     const d = drag.current;

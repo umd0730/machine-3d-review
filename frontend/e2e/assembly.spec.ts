@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { PerspectiveCamera, Vector3 } from 'three';
 import { computeSafeInsets, computeViewOffset, type DockState } from '../src/viewport/placement';
+import { waitForNextFrame, waitForStillCamera } from './viewport';
 
 type Point = [number, number, number];
 
@@ -36,8 +37,9 @@ async function setUp(page: Page, partAdditions: object[]): Promise<Record<string
 
 /** 視点を決めて、ワールド座標の点が映る画面上の位置を求める関数を返す。 */
 async function view(page: Page, position: Point, target: Point) {
+  await waitForStillCamera(page);
   await call(page, 'set_view', { camera: { position, target } });
-  await page.waitForTimeout(300);
+  await waitForNextFrame(page);
   const box = (await page.getByTestId('viewport').locator('canvas').first().boundingBox())!;
   const camera = new PerspectiveCamera(35, box.width / box.height, 5, 200000);
   camera.up.set(0, 0, 1);
