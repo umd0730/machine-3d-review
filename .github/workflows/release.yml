@@ -37,8 +37,6 @@ jobs:
       - uses: actions/setup-go@v6
         with:
           go-version-file: go.mod
-          # Windows では大きな Go キャッシュの展開が直列になる。npm の処理中にコンパイルする。
-          cache: false
       - uses: actions/setup-node@v5
         with:
           node-version: 22
