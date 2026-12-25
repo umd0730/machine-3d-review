@@ -3,10 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { strToU8, zipSync } from 'fflate';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { PerspectiveCamera, Vector3 } from 'three';
-import { computeSafeInsets, computeViewOffset, type DockState } from '../src/viewport/placement';
-
-type Point = [number, number, number];
+import { projectToScreen, type Point } from './viewport';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- 結果の形はツールごとに違う
 const call = async (page: Page, tool: string, args: object = {}): Promise<any> => {
@@ -38,22 +35,7 @@ async function setUp(page: Page, partAdditions: object[]): Promise<Record<string
 async function view(page: Page, position: Point, target: Point) {
   await call(page, 'set_view', { camera: { position, target } });
   await page.waitForTimeout(300);
-  const box = (await page.getByTestId('viewport').locator('canvas').first().boundingBox())!;
-  const camera = new PerspectiveCamera(35, box.width / box.height, 5, 200000);
-  camera.up.set(0, 0, 1);
-  const shown = async (id: string) => (await page.getByTestId(id).count()) > 0;
-  const mode: DockState['mode'] = (await shown('timeline')) ? 'motion' : 'model';
-  const teaching = mode === 'motion' && (await shown('point-motion'));
-  const insets = computeSafeInsets({ mode, teaching, leftOpen: true, rightOpen: true, modelPanel: 'tree', aiOpen: false, presentation: false, empty: false, width: box.width, height: box.height });
-  const o = computeViewOffset(box.width, box.height, insets);
-  camera.setViewOffset(o.fullWidth, o.fullHeight, o.x, o.y, box.width, box.height);
-  camera.position.set(...position);
-  camera.lookAt(...target);
-  camera.updateMatrixWorld();
-  return (p: Point): [number, number] => {
-    const v = new Vector3(...p).project(camera);
-    return [box.x + ((v.x + 1) / 2) * box.width, box.y + ((1 - v.y) / 2) * box.height];
-  };
+  return projectToScreen(page, position, target);
 }
 
 const LINE = [

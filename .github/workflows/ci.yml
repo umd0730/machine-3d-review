@@ -125,3 +125,40 @@ jobs:
         run: go vet ./internal/...
       - name: 単体テスト
         run: go test ./internal/...
+
+  desktop:
+    # ブラウザ版の E2E では通らない、WebView2・Windows のファイル選択画面・Go 側の保存を確かめる。
+    name: Windows 版 E2E
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - name: Wails とフロントエンドの依存関係を導入
+        shell: bash
+        run: |
+          go install github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0 &
+          wails_pid=$!
+          (cd frontend && npm ci --prefer-offline --no-audit --no-fund)
+          wait "$wails_pid"
+      # e2e タグは、テストから画面を操作する口を開ける。配布するビルド（release.yml）には付けない。
+      - name: テスト用の実行ファイルをビルド
+        run: wails3 task windows:build ARCH=amd64 EXTRA_TAGS=e2e FRONTEND_DEPS_INSTALLED=true
+      - name: Windows 版 E2E
+        working-directory: frontend
+        run: npm run e2e:desktop
+      - name: 失敗時の画面を保存
+        if: failure()
+        continue-on-error: true
+        uses: actions/upload-artifact@v5
+        with:
+          name: desktop-test-results
+          path: frontend/test-results/desktop/
+          retention-days: 7

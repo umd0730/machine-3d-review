@@ -41,7 +41,10 @@ func main() {
 			Middleware: services.AssetMiddleware(projectService),
 		},
 		// 既定では exe の名前ごとにフォルダが分かれるため、固定する
-		Windows: application.WindowsOptions{WebviewUserDataPath: filepath.Join(dataDir, "webview")},
+		Windows: application.WindowsOptions{
+			WebviewUserDataPath:   filepath.Join(dataDir, "webview"),
+			AdditionalBrowserArgs: browserArgs(),
+		},
 	})
 
 	// 画面の大きさは起動処理が進むまで取得できないため、起動後にウィンドウを作る。
