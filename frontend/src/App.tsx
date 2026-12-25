@@ -20,6 +20,7 @@ import {
 import { startAutoSave } from './app/autoSave';
 import { startRecoveryTimer } from './app/recovery';
 import { useAutoCheck } from './app/reviewCheck';
+import { checkForUpdate } from './app/updateCheck';
 import { backend } from './backend';
 import { startMcpHost } from './mcp/host';
 import { useCompare } from './store/compareStore';
@@ -232,6 +233,7 @@ export default function App() {
   }, [theme]);
   useEffect(() => {
     startup();
+    void checkForUpdate();
     const stop = startRecoveryTimer();
     const stopAutoSave = startAutoSave(() => void save(false));
     const uninstallCloseGuard = installCloseGuard();
