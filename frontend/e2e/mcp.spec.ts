@@ -47,10 +47,11 @@ test('MCP：部品と工程をまとめて変えると画面へすぐ出て、1�
   expect(res.error).toBeUndefined();
   expect(res.data.changed).toBe(true);
   expect(res.data.cycleTimeAfter).toBe(res.data.cycleTime);
+  // 通知は 3.5 秒で消えるため、描画の遅い環境でも見逃さないよう先に確かめる
+  await expect(page.getByText(/^AI：/)).toBeVisible();
   const id = res.data.created.cover;
   await expect(page.getByText('安全カバー').first()).toBeVisible();
   await expect(page.getByTestId('cycle-time')).not.toContainText('2.77');
-  await expect(page.getByText(/^AI：/)).toBeVisible();
   const { parts } = await read(page, 'get_parts', { partIds: [id], time: 0 });
   expect(parts[0].world.bounds).toEqual({ min: [-540, -400, 715], max: [-460, -200, 815] });
 
