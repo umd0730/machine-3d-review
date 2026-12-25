@@ -128,6 +128,8 @@ test('CAD取込：STEPの組立を取り込んで選び、保存して開き直�
   const again = await launch();
   await again.page.keyboard.press('Control+o');
   await again.chooseFile(file);
+  await expect(status(again.page)).toContainText('保存済み');
+  await again.page.getByTestId('mode-model').click(); // 起動直後は「動作作成」が開いている
   await expect(again.page.getByTestId(`tree-${root}`)).toBeVisible();
   // 形状も読み直せていれば、部品の大きさが保存前と同じになる
   await expect.poll(async () => (await again.call('get_parts', { partIds: [plate] })).parts[0].world.bounds, { timeout: 60_000 }).toEqual({ min, max });
