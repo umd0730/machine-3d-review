@@ -12,7 +12,7 @@ export default defineConfig({
   expect: { timeout: 10_000 },
   fullyParallel: false,
   workers: 1,
-  reporter: [['list']],
+  reporter: [['list'], ['./e2e/distribute.ts']],
   use: {
     baseURL: `http://127.0.0.1:${PORT}/?backend=browser`,
     viewport: { width: 1600, height: 960 },

@@ -128,13 +128,13 @@ assets/<sha256先頭16桁>.<拡張子>    取り込んだCADファイル（内�
 
 ### CI の E2E を再現する
 
-CI は本番ビルドを配信し、Playwright のテストを複数のランナーに分けます。3D 描画で CPU を取り合わないよう、各ランナーのワーカーは 1 つです。分割数は `ci.yml` の `matrix.shard` で調整できます。
+CI は本番ビルドを配信し、Playwright のテストを複数のランナーに1件ずつ順番に割り当てます。3D 描画で CPU を取り合わないよう、各ランナーのワーカーは 1 つです。分割数は `ci.yml` の `matrix.shard` で調整できます。
 
-失敗した場合はジョブ名の番号と同じ `playwright-test-results-<番号>` を確認してください。例えば `E2E (3/17)` は、同じコミットの `frontend/` で依存関係を導入後、以下のように再現できます。
+失敗した場合はジョブ名の番号と同じ `playwright-test-results-<番号>` を確認してください。例えば `E2E (3/18)` は、同じコミットの `frontend/` で依存関係を導入後、以下のように再現できます。
 
 ```bash
 npm run build
-E2E_PREVIEW=1 npm run e2e -- --fully-parallel --shard=3/17
+E2E_PREVIEW=1 npm run e2e -- --fully-parallel --shard=3/18
 ```
 
 普段の `npm run e2e` は開発サーバーで全件実行します。CI で依存関係の不整合が疑われる場合は、Actions の Caches で該当ブランチの `e2e-` から始まるキャッシュを削除し、CI を再実行すると `npm ci` からやり直せます。
