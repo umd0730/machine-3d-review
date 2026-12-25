@@ -58,12 +58,31 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: frontend/package-lock.json
-      - run: npm ci --prefer-offline --no-audit --no-fund
-      - name: 同梱ファイル（STEP 読込 WASM・ライセンス）を配置
-        run: node scripts/copy-vendor.mjs
-      - name: Playwright のブラウザを導入
-        run: npx playwright install --with-deps chromium-headless-shell
+      - name: E2E 用の依存関係を復元
+        id: modules
+        uses: actions/cache/restore@v5
+        with:
+          path: frontend/node_modules
+          key: e2e-${{ runner.os }}-${{ runner.arch }}-node22-${{ hashFiles('frontend/package*.json', 'frontend/.npmrc') }}
+      - if: steps.modules.outputs.cache-hit != 'true'
+        run: npm ci --prefer-offline --no-audit --no-fund
+      # 全ランナーで同じ内容を圧縮・送信しない。型・lint・単体のジョブは毎回 npm ci で検証する。
+      - name: E2E 用の依存関係を保存
+        if: matrix.shard == 1 && steps.modules.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: frontend/node_modules
+          key: ${{ steps.modules.outputs.cache-primary-key }}
+      - name: ブラウザの導入と本番ビルド
+        run: |
+          npx playwright install --with-deps chromium-headless-shell &
+          browser_pid=$!
+          node scripts/copy-vendor.mjs
+          npx vite build
+          wait "$browser_pid"
       - name: E2E
+        env:
+          E2E_PREVIEW: '1'
         run: npm run e2e -- --fully-parallel --shard=${{ matrix.shard }}/${{ strategy.job-total }}
       - name: 失敗時のトレースを保存
         if: failure()
