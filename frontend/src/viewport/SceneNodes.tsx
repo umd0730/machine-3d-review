@@ -4,7 +4,7 @@ import { memo, useLayoutEffect, useRef } from 'react';
 import { MathUtils, Matrix3, Matrix4, type Group, type Mesh, type Object3D } from 'three';
 import { useShallow } from 'zustand/react/shallow';
 import { linkPose } from '../domain/linkage';
-import { nodeMap } from '../domain/tree';
+import { nodeMap, pickInner, pickTarget } from '../domain/tree';
 import type { ProjectDoc, SceneNode, Vec3 } from '../domain/types';
 import { useDocument } from '../store/documentStore';
 import { useUi } from '../store/uiStore';
@@ -74,14 +74,15 @@ function pickMateFace(e: ThreeEvent<MouseEvent>, nodeId: string) {
   const ui = useUi.getState();
   const face = faceFrom(e);
   if (!face) return;
-  const nodes = nodeMap(useDocument.getState().doc.nodes);
+  const list = useDocument.getState().doc.nodes;
+  const nodes = nodeMap(list);
   const within = (id: string, root: string) => {
     for (let p: string | null | undefined = id; p; p = nodes.get(p)?.parentId) if (p === root) return true;
     return false;
   };
   if (!ui.mateFrom) {
-    // クリックした部品を含むグループを選んでいれば、グループごと動かす
-    const group = ui.selection.length === 1 && within(nodeId, ui.selection[0]) ? ui.selection[0] : nodeId;
+    // クリックした部品を含むグループを選んでいれば、グループごと動かす。取り込んだCADは組立ごと動かす
+    const group = ui.selection.length === 1 && within(nodeId, ui.selection[0]) ? ui.selection[0] : pickTarget(list, nodeId, ui.selection);
     if (nodes.get(group)?.locked) {
       notify('warning', 'ロック中の部品は動かせません', 'ロックを解除するか、別の部品を選んでください。');
       return;
@@ -98,6 +99,8 @@ function pickMateFace(e: ThreeEvent<MouseEvent>, nodeId: string) {
   mateFaces(from.moveId, from, { nodeId, ...face });
   ui.setMateFrom(null);
 }
+
+const isAdditive = ({ nativeEvent: e }: ThreeEvent<MouseEvent>) => e.ctrlKey || e.metaKey || e.shiftKey;
 
 const REST = new Matrix4();
 
@@ -143,7 +146,15 @@ const NodeView = memo(function NodeView({ node }: { node: SceneNode }) {
       ui.setCommentDraft({ nodeId, local: [local.x, local.y, local.z], world: [e.point.x, e.point.y, e.point.z] });
       return;
     }
-    ui.select([node.id], { additive: e.nativeEvent.ctrlKey || e.nativeEvent.metaKey || e.nativeEvent.shiftKey });
+    ui.select([pickTarget(useDocument.getState().doc.nodes, node.id, ui.selection)], { additive: isAdditive(e) });
+  };
+
+  const onDoubleClick = (e: ThreeEvent<MouseEvent>) => {
+    if (e.delta > 4) return;
+    e.stopPropagation();
+    const ui = useUi.getState();
+    if (ui.tool === 'mate' || ui.tool === 'comment' || isAdditive(e)) return;
+    ui.select([pickInner(useDocument.getState().doc.nodes, node.id, ui.selection)]);
   };
 
   const [rx, ry, rz] = node.transform.rotation;
@@ -155,6 +166,7 @@ const NodeView = memo(function NodeView({ node }: { node: SceneNode }) {
       visible={node.visible}
       userData={{ baseOf: node.id }}
       onClick={onClick}
+      onDoubleClick={onDoubleClick}
     >
       <StaticShape node={node} />
       {Array.from({ length: linkCount }, (_, i) => (

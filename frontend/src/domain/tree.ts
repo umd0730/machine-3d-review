@@ -46,6 +46,46 @@ export function descendantIds(nodes: SceneNode[], id: string): Set<string> {
   return out;
 }
 
+/** 取り込んだCADの最上位から id までの部品。取り込んだ部品でなければ id だけ。 */
+function importChain(map: Map<string, SceneNode>, id: string): string[] {
+  const chain = [id];
+  let n = map.get(id);
+  while (n?.kind === 'importPart') {
+    const parent: SceneNode | undefined = n.parentId ? map.get(n.parentId) : undefined;
+    // 別のファイルや構想の部品に付け替えた部品は、そこを最上位とみなす
+    if (!parent || (parent.kind !== 'importPart' && parent.kind !== 'importRoot') || parent.params.assetFile !== n.params.assetFile) break;
+    chain.unshift(parent.id);
+    n = parent;
+  }
+  return chain;
+}
+
+/**
+ * 3D で部品 id をクリックしたときに選ぶ部品。取り込んだCADは、部品単体ではなく組立全体を選ぶ。
+ * すでに組立の中を選んでいるときは、その部品と同じ段で選ぶ。
+ */
+export function pickTarget(nodes: SceneNode[], id: string, selection: string[]): string {
+  const map = nodeMap(nodes);
+  const chain = importChain(map, id);
+  for (const sel of [...selection].reverse()) {
+    const from = importChain(map, sel);
+    if (from[0] !== chain[0]) continue;
+    // 選択中の部品を含む段のうち、クリックした部品も含むもの
+    const scope = from.slice(0, -1).reverse().find((p) => chain.includes(p));
+    return scope ? (chain[chain.indexOf(scope) + 1] ?? id) : chain[0];
+  }
+  return chain[0];
+}
+
+/** 3D で部品 id をダブルクリックしたときに選ぶ部品。いま選んでいる組立の1段内側にする。 */
+export function pickInner(nodes: SceneNode[], id: string, selection: string[]): string {
+  const chain = importChain(nodeMap(nodes), id);
+  let i = Math.min(chain.indexOf(pickTarget(nodes, id, selection)) + 1, chain.length - 1);
+  // 中身が1つだけの段は、選んでも見た目が変わらないため飛ばす
+  while (i > 0 && i < chain.length - 1 && childrenOf(nodes, chain[i - 1]).length === 1) i++;
+  return chain[i];
+}
+
 /** ids のうち、他の ids の子孫になっているものを除く（まとめて操作するときの重複防止）。 */
 export function topLevelIds(nodes: SceneNode[], ids: string[]): string[] {
   const set = new Set(ids);

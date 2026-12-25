@@ -302,6 +302,44 @@ test('取込：上方向をファイルの種類ごとに選べ、選択を次�
   expect(await roots()).toEqual({ 'black-edges.step': [90, 0, 0] });
 });
 
+test('取込：3DでSTEPの組立をクリックすると全体を選び、ダブルクリックで中の部品を選べる', async ({ page }) => {
+  await page.goto('');
+  await page.waitForFunction(() => '__machineReviewMcp' in window);
+  await page.getByTestId('file-menu').click();
+  await page.getByText('新しい装置', { exact: true }).click();
+  await expect(page.getByTestId('empty-import')).toBeVisible();
+  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.keyboard.press('Control+i')]);
+  await chooser.setFiles(fileURLToPath(new URL('../node_modules/occt-import-js/test/testfiles/cax-if/as1-oc-214.stp', import.meta.url)));
+  await page.getByRole('alertdialog', { name: 'モデルの上方向を選んでください' }).getByRole('button', { name: '取り込む' }).click();
+  await expect(page.getByText('「as1-oc-214.stp」を取り込みました', { exact: true })).toBeVisible({ timeout: 30_000 });
+  const root = (await call(page, 'list_parts', { kind: 'importRoot' })).parts[0].id;
+  const plate = (await partNamed(page, 'plate')).id;
+  const selected = async () => (await call(page, 'get_project')).screen.selectedPartIds;
+
+  // 底板の上面のうち、ほかの部品に隠れない隅を真上から見る
+  const { min, max } = (await call(page, 'get_parts', { partIds: [plate] })).parts[0].world.bounds;
+  const spot: Point = [min[0] + 6, min[1] + 6, max[2]];
+  const at = (await view(page, [spot[0], spot[1] - 100, spot[2] + 600], spot))(spot);
+  await page.keyboard.press('Escape');
+  expect(await selected()).toEqual([]);
+
+  await page.mouse.click(...at);
+  await expect.poll(selected).toEqual([root]);
+  await page.waitForTimeout(600); // 続けてのクリックをダブルクリックと区別する
+  await page.mouse.click(...at);
+  await expect.poll(selected).toEqual([root]);
+  await page.waitForTimeout(600);
+  await page.mouse.dblclick(...at);
+  await expect.poll(selected).toEqual([plate]);
+
+  // 選択をやめると、組立全体の選択に戻る。面合わせも組立ごと動かす
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(600);
+  await page.keyboard.press('a');
+  await page.mouse.click(...at);
+  await expect.poll(selected).toEqual([root]);
+});
+
 // ---------------- ロボットの登録位置 ----------------
 
 const CELL = [
