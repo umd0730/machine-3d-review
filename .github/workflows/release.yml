@@ -34,23 +34,25 @@ jobs:
             echo "::error::タグ（$GITHUB_REF_NAME）と build/config.yml・build/windows/info.json・build/windows/nsis/wails_tools.nsh のバージョンが一致しません。バージョンを合わせてから次のタグを打ってください。"
             exit 1
           fi
-      - uses: actions/setup-go@v6
-        with:
-          go-version-file: go.mod
       - uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: npm
           cache-dependency-path: frontend/package-lock.json
-      - name: Go・NSIS・フロントエンドを並行して準備・検証
+      - name: フロントエンドの準備と検証を開始
+        shell: pwsh
+        run: |
+          # Go のセットアップ中にも進める。次のステップまでに終了していても成功を判定できるようにする。
+          $command = 'call npm ci --prefer-offline --no-fund && call npm run typecheck && call npm run lint && call npm test'
+          $argsLine = '/d /c (' + $command + ' && echo ok> "%RUNNER_TEMP%\frontend.ok") > "%RUNNER_TEMP%\frontend.log" 2>&1'
+          $proc = Start-Process cmd.exe -ArgumentList $argsLine -WorkingDirectory frontend -PassThru
+          "FRONTEND_PID=$($proc.Id)" >> $env:GITHUB_ENV
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - name: Go と NSIS を準備して単体テストを実行
         shell: bash
         run: |
-          # 全処理が成功するまで、バインディングを再生成するビルドには進まない。
-          (
-            go install github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0 &&
-            go test ./internal/...
-          ) &
-          go_pid=$!
           pwsh -NoProfile -Command '
             $ErrorActionPreference = "Stop"
             $dir = "${env:ProgramFiles(x86)}\NSIS"
@@ -59,13 +61,15 @@ jobs:
             $dir | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
           ' &
           nsis_pid=$!
-          cd frontend
-          npm ci --prefer-offline --no-fund
-          npm run typecheck
-          npm run lint
-          npm test
-          wait "$go_pid"
+          go install github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0
+          go test ./internal/...
           wait "$nsis_pid"
+      - name: フロントエンドの検証結果を確認
+        shell: pwsh
+        run: |
+          Wait-Process -Id $env:FRONTEND_PID -ErrorAction SilentlyContinue
+          Get-Content "$env:RUNNER_TEMP\frontend.log"
+          if (-not (Test-Path "$env:RUNNER_TEMP\frontend.ok")) { throw "フロントエンドの準備または検証に失敗しました" }
       - name: ビルド（bin/machine3d-v<バージョン>-windows-amd64-installer.exe）
         run: wails3 task windows:package ARCH=amd64 FRONTEND_DEPS_INSTALLED=true
       - name: 成果物名を決める
