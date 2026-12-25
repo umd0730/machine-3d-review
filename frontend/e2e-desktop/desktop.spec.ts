@@ -39,7 +39,7 @@ test('保存と再読込：保存して終了し、起動し直して開くと�
   await expect(status(page)).toContainText('保存済み');
   expect(readProject(file).name).toBe('一回目');
 
-  // 2回目は保存先を尋ねずに上書きし、前の版を .bak に残す
+  // 2回目は保存先を尋ねずに上書きし、前の内容を .bak に残す
   await rename(page, '二回目');
   await page.keyboard.press('Control+s');
   await expect(status(page)).toContainText('保存済み');
