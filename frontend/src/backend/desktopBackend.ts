@@ -1,5 +1,5 @@
 // Wails（Go）側の ProjectService を呼ぶ実装。
-import { Clipboard, Events } from '@wailsio/runtime';
+import { Browser, Clipboard, Events } from '@wailsio/runtime';
 import * as MCP from '../../bindings/machinereview/services/mcpservice';
 import * as PS from '../../bindings/machinereview/services/projectservice';
 import type { Backend, ImportResult, McpRequest, OpenResult } from './backend';
@@ -87,6 +87,9 @@ export const desktopBackend: Backend = {
   },
   async confirmClose() {
     await PS.ConfirmClose();
+  },
+  async openUrl(url) {
+    await Browser.OpenURL(url);
   },
   mcp: {
     status: () => MCP.Status(),

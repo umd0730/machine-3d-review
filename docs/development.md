@@ -90,7 +90,7 @@ assets/<sha256先頭16桁>.<拡張子>    取り込んだCADファイル（内�
 
 | パス | 内容 |
 | --- | --- |
-| `settings.json` | テーマ・自動保存の間隔（`autoSaveMinutes`、分。`0` はしない）・作成者名・最近の色・設定画面で選んだAIの種類・取込で前回選んだ上方向（ファイルの種類ごと）（破損時は `settings.json.broken` に退避） |
+| `settings.json` | テーマ・自動保存の間隔（`autoSaveMinutes`、分。`0` はしない）・新しいバージョンを知らせるか（`updateCheck`）と知らせないバージョン（`skippedVersion`）・作成者名・最近の色・設定画面で選んだAIの種類・取込で前回選んだ上方向（ファイルの種類ごと）（破損時は `settings.json.broken` に退避） |
 | `mcp.json` | MCP サーバーの有効/無効・ポート番号・256bitトークン（破損時は停止・再生成） |
 | `recovery.json` | 未保存の変更がある間、20秒ごとに保存される復旧データ |
 | `workspaces/<ID>/` | 作業中の取込CADファイル |
@@ -142,7 +142,7 @@ E2E_PREVIEW=1 npm run e2e -- --fully-parallel --shard=3/18
 
 ### リリース時の注意点
 
-- **タグ push 前のバージョン更新**：`build/config.yml`・`build/windows/info.json`・`build/windows/nsis/wails_tools.nsh` のバージョンを、タグ（先頭の `v` を除く）と一致させてください。一致しないと最初の確認ステップでビルドが停止します（`frontend/package.json` のバージョンも合わせて更新します）。
+- **タグ push 前のバージョン更新**：`build/config.yml`・`build/windows/info.json`・`build/windows/nsis/wails_tools.nsh` のバージョンを、タグ（先頭の `v` を除く）と一致させてください。一致しないと最初の確認ステップでビルドが停止します（`frontend/package.json` のバージョンも必ず合わせてください。アプリはこの値を今のバージョンとして、新しいバージョンがあるかを判断します）。
 - **下書き Release の事前作成**：Release の作成者を本人にしたい場合は、タグを push する前に `gh release create vX.Y.Z --draft --title vX.Y.Z --notes-file <ノート>` で下書きを作成します。ビルドはその下書きに添付するだけなので、添付を確認してから `gh release edit vX.Y.Z --draft=false` で公開してください。
 - **容量上限について**：Release の添付ファイルは Actions の成果物保存容量（Artifacts）を消費しないため、容量上限でタグビルドが止まることはありません。
 - **失敗時の対処**：対象 Run の失敗したステップのログを確認し、修正後は同じタグを付け直さずに次のバージョンのタグを打つか、Actions 画面から「Re-run jobs」で再実行してください。
