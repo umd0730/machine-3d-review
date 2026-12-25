@@ -126,6 +126,21 @@ assets/<sha256先頭16桁>.<拡張子>    取り込んだCADファイル（内�
 | `.github/workflows/ci.yml` | `main` への push、プルリクエスト、手動 | フロントエンドの型チェック・lint・単体テスト・E2E、Go（`internal/`）の vet と単体テスト |
 | `.github/workflows/release.yml` | `v` で始まるタグの push（例：`v0.3.2`）、手動 | Windows ランナーで検証後に `wails3 task windows:package ARCH=amd64` でインストーラーを作成し、SHA-256 とともに同じタグの GitHub Release に添付（Release が無ければ下書きを作成）。手動実行時は Artifacts（30日保存）に出力 |
 
+### CI の E2E を再現する
+
+CI は本番ビルドを配信し、Playwright のテストを複数のランナーに分けます。3D 描画で CPU を取り合わないよう、各ランナーのワーカーは 1 つです。分割数は `ci.yml` の `matrix.shard` で調整できます。
+
+失敗した場合はジョブ名の番号と同じ `playwright-test-results-<番号>` を確認してください。例えば `E2E (3/17)` は、同じコミットの `frontend/` で依存関係を導入後、以下のように再現できます。
+
+```bash
+npm run build
+E2E_PREVIEW=1 npm run e2e -- --fully-parallel --shard=3/17
+```
+
+普段の `npm run e2e` は開発サーバーで全件実行します。CI で依存関係の不整合が疑われる場合は、Actions の Caches で該当ブランチの `e2e-` から始まるキャッシュを削除し、CI を再実行すると `npm ci` からやり直せます。
+
+### リリース時の注意点
+
 - **タグ push 前のバージョン更新**：`build/config.yml`・`build/windows/info.json`・`build/windows/nsis/wails_tools.nsh` のバージョンを、タグ（先頭の `v` を除く）と一致させてください。一致しないと最初の確認ステップでビルドが停止します（`frontend/package.json` のバージョンも合わせて更新します）。
 - **下書き Release の事前作成**：Release の作成者を本人にしたい場合は、タグを push する前に `gh release create vX.Y.Z --draft --title vX.Y.Z --notes-file <ノート>` で下書きを作成します。ビルドはその下書きに添付するだけなので、添付を確認してから `gh release edit vX.Y.Z --draft=false` で公開してください。
 - **容量上限について**：Release の添付ファイルは Actions の成果物保存容量（Artifacts）を消費しないため、容量上限でタグビルドが止まることはありません。
