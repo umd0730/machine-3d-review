@@ -1,4 +1,4 @@
-// 新しい版の確認。起動時に GitHub の公開情報を読み、新しい版があれば知らせる。導入は利用者がインストーラーで行う。
+// 新しいバージョンの確認。起動時に GitHub の公開情報を読み、新しいバージョンがあれば知らせる。導入は利用者がインストーラーで行う。
 // 装置の情報は送らない。オフラインや社内の通信制限で確認できないのは普通のことなので、失敗は知らせない。
 import { version } from '../../package.json';
 import { backend, errorMessage } from '../backend';
@@ -18,7 +18,7 @@ function parse(v: unknown): [number, number, number] | null {
   return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null;
 }
 
-/** tag が current より新しい正式版なら、その番号（先頭の v なし）を返す。 */
+/** tag が current より新しい正式なリリースなら、その番号（先頭の v なし）を返す。 */
 export function newerVersion(tag: unknown, current: string): string | null {
   const a = parse(tag);
   const b = parse(current);
@@ -27,7 +27,7 @@ export function newerVersion(tag: unknown, current: string): string | null {
   return i >= 0 && a[i] > b[i] ? a.join('.') : null;
 }
 
-/** 新しい版を確かめる。確認しない設定・対応しない環境・失敗のときは何もしない。 */
+/** 新しいバージョンを確かめる。確認しない設定・対応しない環境・失敗のときは何もしない。 */
 export async function checkForUpdate(): Promise<void> {
   const { openUrl } = backend;
   if (!openUrl || !updateCheckEnabled()) return;
@@ -42,7 +42,7 @@ export async function checkForUpdate(): Promise<void> {
   // 確認している間に設定がオフになった場合も知らせない
   if (!latest || !updateCheckEnabled() || getSetting('skippedVersion') === latest) return;
   const found = latest;
-  notify('info', `新しい版 ${found} があります`, `今の版は ${version} です。作業を保存し、アプリを終了してからインストールしてください。`, {
+  notify('info', `新しいバージョン ${found} があります`, `今のバージョンは ${version} です。作業を保存し、アプリを終了してからインストールしてください。`, {
     timeout: -1,
     key: 'update',
     actions: [
@@ -51,7 +51,7 @@ export async function checkForUpdate(): Promise<void> {
         primary: true,
         run: () => void openUrl(DOWNLOAD_PAGE).catch((e: unknown) => notify('error', 'ダウンロードページを開けませんでした', `${errorMessage(e)}。ブラウザで ${DOWNLOAD_PAGE} を開いてください。`)),
       },
-      { label: 'この版は知らせない', run: () => setSetting('skippedVersion', found) },
+      { label: 'このバージョンは知らせない', run: () => setSetting('skippedVersion', found) },
     ],
   });
 }

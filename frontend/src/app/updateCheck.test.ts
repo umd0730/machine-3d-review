@@ -10,7 +10,7 @@ vi.mock('../backend', () => ({ backend: { openUrl: vi.fn(async () => {}) }, erro
 
 const respond = (body: unknown, ok = true) => vi.stubGlobal('fetch', vi.fn(async () => ({ ok, json: async () => body })));
 
-describe('版の比較', () => {
+describe('バージョンの比較', () => {
   it.each([
     ['v0.5.1', '0.5.0', '0.5.1'],
     ['v0.10.0', '0.9.9', '0.10.0'],
@@ -24,22 +24,22 @@ describe('版の比較', () => {
   ])('%s と %s', (tag, current, expected) => expect(newerVersion(tag, current)).toBe(expected));
 });
 
-describe('新しい版の確認', () => {
+describe('新しいバージョンの確認', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     initSettings({}, async () => {});
     respond({ tag_name: 'v999.0.0' });
   });
 
-  it('新しい版があれば知らせ、決まったページだけを開く', async () => {
+  it('新しいバージョンがあれば知らせ、決まったページだけを開く', async () => {
     respond({ tag_name: 'v999.0.0', html_url: 'https://evil.example' });
     await checkForUpdate();
-    expect(vi.mocked(notify).mock.calls[0][1]).toBe('新しい版 999.0.0 があります');
+    expect(vi.mocked(notify).mock.calls[0][1]).toBe('新しいバージョン 999.0.0 があります');
     vi.mocked(notify).mock.calls[0][3]!.actions![0].run();
     expect(backend.openUrl).toHaveBeenCalledWith('https://github.com/umd0730/machine-3d-review/releases/latest');
   });
 
-  it('知らせないと選んだ版は次から知らせず、さらに新しい版は知らせる', async () => {
+  it('知らせないと選んだバージョンは次から知らせず、さらに新しいバージョンは知らせる', async () => {
     await checkForUpdate();
     vi.mocked(notify).mock.calls[0][3]!.actions![1].run();
     expect(getSetting('skippedVersion')).toBe('999.0.0');
@@ -56,7 +56,7 @@ describe('新しい版の確認', () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
-  it('最新の版・通信の失敗・想定外の応答では何も知らせない', async () => {
+  it('最新のバージョン・通信の失敗・想定外の応答では何も知らせない', async () => {
     respond({ tag_name: `v${version}` });
     await checkForUpdate();
     respond({}, false);
