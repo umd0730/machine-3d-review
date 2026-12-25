@@ -172,7 +172,7 @@ export function LeftPanel() {
 
   const menuNode = menu ? nodes.find((n) => n.id === menu.nodeId) : undefined;
   const groups = menuNode ? groupCandidates(nodes, selection) : [];
-  // 右クリックした部品は必ず選択に含まれるため、メニューの操作は選択した部品すべてに効かせる
+  // 右クリックした部品は必ず選択に含まれるため、メニューの操作は選択した部品すべてに反映する
   const picked = menuNode ? nodes.filter((n) => selection.includes(n.id)) : [];
   const pickedIds = picked.map((n) => n.id);
   const many = picked.length > 1;

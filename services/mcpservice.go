@@ -126,7 +126,7 @@ func (s *MCPService) update(change func(*mcpserver.Config)) (MCPStatus, error) {
 	next := s.config
 	change(&next)
 	if !next.Enabled {
-		// 設定を保存できない場合でも、無効にする操作だけは必ず効かせる
+		// 設定を保存できない場合でも、無効にする操作だけは必ず反映する
 		s.server.Stop()
 	}
 	if err := mcpserver.SaveConfig(s.configPath, next); err != nil {

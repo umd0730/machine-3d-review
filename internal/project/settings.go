@@ -40,7 +40,7 @@ func (s *Store) readSettings() (map[string]json.RawMessage, error) {
 	return v, nil
 }
 
-// WriteSetting は設定を1項目だけ書き換える。ほかの項目と、この版が知らない項目は残す。
+// WriteSetting は設定を1項目だけ書き換える。ほかの項目と、このバージョンが知らない項目は残す。
 func (s *Store) WriteSetting(key string, value json.RawMessage) error {
 	if key == "" || !json.Valid(value) {
 		return errors.New("設定の内容が不正です")

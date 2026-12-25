@@ -7,8 +7,8 @@ const rename = (name: string, mergeKey?: string) => store().apply('名前を変�
 
 beforeEach(() => store().load(createSampleProject(), { filePath: null, workspaceId: '', markSaved: true }));
 
-describe('編集履歴と版', () => {
-  it('版は変更・元に戻す・やり直し・読込のたびに進み、前の値へは戻らない', () => {
+describe('編集履歴と revision', () => {
+  it('revision は変更・元に戻す・やり直し・読込のたびに進み、前の値へは戻らない', () => {
     const seen = [store().revision];
     const step = (fn: () => void) => {
       fn();
@@ -21,7 +21,7 @@ describe('編集履歴と版', () => {
     step(() => store().load(createSampleProject(), { filePath: null, workspaceId: '', markSaved: true }));
   });
 
-  it('内容が変わらない操作は、版も履歴も進めない', () => {
+  it('内容が変わらない操作は、revision も履歴も進めない', () => {
     const before = store();
     rename(before.doc.meta.name);
     expect(store().revision).toBe(before.revision);

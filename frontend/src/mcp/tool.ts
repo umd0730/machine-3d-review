@@ -1,4 +1,4 @@
-// ツールの共通の型と、編集ツールに共通の約束（版の照合・AI の操作としての記録・画面への通知）。
+// ツールの共通の型と、編集ツールに共通の約束（revision の照合・AI の操作としての記録・画面への通知）。
 import { editAsAi, useDocument } from '../store/documentStore';
 import { useUi } from '../store/uiStore';
 import { notify } from '../ui/feedback';
@@ -47,7 +47,7 @@ export function viewTool<F extends Fields>(kind: 'read' | 'view', spec: Spec<F> 
   } as Tool;
 }
 
-// 起動し直すと版の番号は 0 に戻るため、前回の起動で得た版と区別する
+// 起動し直すと番号は 0 に戻るため、前回の起動で得た revision と区別する
 const EPOCH = Math.random().toString(36).slice(2, 8);
 export const currentRevision = () => `${EPOCH}-${useDocument.getState().revision}`;
 

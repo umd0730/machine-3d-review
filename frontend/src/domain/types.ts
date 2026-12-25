@@ -4,7 +4,7 @@
 export const PROJECT_FORMAT = 'machine-review-project';
 /**
  * 読める形式の上限。案が1つだけのファイルは 2、2つ以上なら 3 で保存する。
- * 案を知らない版が 3 のファイルを開くと、上書き保存で他の案が消えるため、開かせない。
+ * 案に対応していないバージョンが 3 のファイルを開くと、上書き保存で他の案が消えるため、開かせない。
  */
 export const PROJECT_VERSION = 3;
 
