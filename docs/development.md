@@ -34,6 +34,7 @@ cd frontend
 npm run typecheck && npm run lint && npm test   # 型チェック・lint・単体テスト
 npx playwright install chromium-headless-shell   # 初回のみ
 npm run e2e                                      # 業務フローの E2E（ブラウザ版バックエンド。ポートは E2E_PORT で変更可、既定 9300）
+npm run e2e:desktop                              # Windows 版の E2E（Windows のみ。下の「Windows 版の E2E」を参照）
 
 # Go 検証（main / services は Wails の GTK/WebKitGTK 依存があるため internal を対象）
 go vet ./internal/... && go test ./internal/...
@@ -124,7 +125,7 @@ assets/<sha256先頭16桁>.<拡張子>    取り込んだCADファイル（内�
 
 | ワークフロー | きっかけ | 内容 |
 | --- | --- | --- |
-| `.github/workflows/ci.yml` | `main` への push、プルリクエスト、手動 | フロントエンドの型チェック・lint・単体テスト・E2E、Go（`internal/`）の vet と単体テスト |
+| `.github/workflows/ci.yml` | `main` への push、プルリクエスト、手動 | フロントエンドの型チェック・lint・単体テスト・E2E、Go（`internal/`）の vet と単体テスト、Windows ランナーでの Windows 版 E2E |
 | `.github/workflows/release.yml` | `v` で始まるタグの push（例：`v0.3.2`）、手動 | Windows ランナーで検証後に `wails3 task windows:package ARCH=amd64` でインストーラーを作成し、SHA-256 とともに同じタグの GitHub Release に添付（Release が無ければ下書きを作成）。手動実行時は Artifacts（30日保存）に出力 |
 
 ### CI の E2E を再現する
@@ -139,6 +140,20 @@ E2E_PREVIEW=1 npm run e2e -- --fully-parallel --shard=3/18
 ```
 
 普段の `npm run e2e` は開発サーバーで全件実行します。CI で依存関係の不整合が疑われる場合は、Actions の Caches で該当ブランチの `e2e-` から始まるキャッシュを削除し、CI を再実行すると `npm ci` からやり直せます。
+
+### Windows 版の E2E
+
+`frontend/e2e-desktop/` は、ビルドしたアプリを実際に起動し、ブラウザ版では通らない経路（WebView2、Windows のファイル選択画面、Go 側の保存・自動保存、×ボタンでの終了、MCP サーバー）を確かめます。CI では「Windows 版 E2E」のジョブが実行します。手元の Windows では次のとおりです。
+
+```bash
+wails3 task windows:build ARCH=amd64 EXTRA_TAGS=e2e
+cd frontend && npm run e2e:desktop
+```
+
+- `e2e` タグは、テストから画面を操作するためのリモートデバッグを使えるようにします（`browserargs_e2e.go`）。タグなしのビルドには含まれません。`e2e` タグの実行ファイルは配布しないでください。
+- テストは一時フォルダーを `LOCALAPPDATA` にして起動するため、普段の設定・復旧データ・最近使ったファイルには触れません。
+- 失敗した場合は `desktop-test-results` の `screen.png`（画面全体の画像）を確認してください。
+- 変更箇所ごとにどの確認が要るかは、[verify スキル](../.agents/skills/verify/SKILL.md) にまとめています。
 
 ### リリース時の注意点
 
