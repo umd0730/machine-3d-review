@@ -22,18 +22,49 @@ if ($Action -eq 'close') {
   exit 0
 }
 
-Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
 Add-Type @'
 using System;
 using System.Runtime.InteropServices;
 using System.Text;
-public static class DialogFinder {
+public static class FileDialog {
   delegate bool EnumProc(IntPtr hwnd, IntPtr arg);
   [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc proc, IntPtr arg);
   [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint pid);
   [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr hwnd);
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr hwnd, StringBuilder name, int max);
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr hwnd, StringBuilder text, int max);
+  [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr parent, EnumProc proc, IntPtr arg);
+  [DllImport("user32.dll")] static extern int GetDlgCtrlID(IntPtr hwnd);
+  [DllImport("user32.dll")] static extern IntPtr GetDlgItem(IntPtr dialog, int id);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr SendMessage(IntPtr hwnd, uint msg, IntPtr w, string text);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr SendMessage(IntPtr hwnd, uint msg, IntPtr w, StringBuilder text);
+  [DllImport("user32.dll")] static extern bool PostMessage(IntPtr hwnd, uint msg, IntPtr w, IntPtr l);
+
+  // ファイル名の欄。番号は、保存の画面が 1001、開く画面が 1148
+  public static IntPtr FileNameBox(IntPtr dialog) {
+    IntPtr found = IntPtr.Zero;
+    EnumChildWindows(dialog, (hwnd, arg) => {
+      var name = new StringBuilder(64);
+      GetClassName(hwnd, name, name.Capacity);
+      int id = GetDlgCtrlID(hwnd);
+      if (name.ToString() != "Edit" || !IsWindowVisible(hwnd) || (id != 1001 && id != 1148)) return true;
+      found = hwnd;
+      return false;
+    }, IntPtr.Zero);
+    return found;
+  }
+  public static void SetText(IntPtr box, string text) { SendMessage(box, 0x000C, IntPtr.Zero, text); } // WM_SETTEXT
+  public static string GetText(IntPtr box) {
+    var text = new StringBuilder(1024);
+    SendMessage(box, 0x000D, (IntPtr)text.Capacity, text); // WM_GETTEXT
+    return text.ToString();
+  }
+  // 画面が閉じるのを待たずに戻るよう、送るだけにする
+  public static bool PressOk(IntPtr dialog) {
+    IntPtr button = GetDlgItem(dialog, 1); // IDOK
+    return button != IntPtr.Zero && PostMessage(button, 0x00F5, IntPtr.Zero, IntPtr.Zero); // BM_CLICK
+  }
+
   // 操作できなかったときの手がかりとして、開いているウィンドウを並べる
   public static string List() {
     var list = new StringBuilder();
@@ -67,50 +98,30 @@ public static class DialogFinder {
 }
 '@
 
-$A = [System.Windows.Automation.AutomationElement]
-$descendants = [System.Windows.Automation.TreeScope]::Descendants
-function Find-Control($root, [string]$id, $type) {
-  $byId = New-Object System.Windows.Automation.PropertyCondition $A::AutomationIdProperty, $id
-  $byType = New-Object System.Windows.Automation.PropertyCondition $A::ControlTypeProperty, $type
-  $root.FindFirst($descendants, (New-Object System.Windows.Automation.AndCondition $byId, $byType))
-}
-
 $until = (Get-Date).AddSeconds($TimeoutSec)
 $step = 'ファイル選択画面が開くのを待っています'
 $submitted = $false
 while ((Get-Date) -lt $until) {
-  $hwnd = [DialogFinder]::Find($ProcessId)
-  if ($hwnd -eq [IntPtr]::Zero) {
+  Start-Sleep -Milliseconds 300
+  $dialog = [FileDialog]::Find($ProcessId)
+  if ($dialog -eq [IntPtr]::Zero) {
     if ($submitted) { exit 0 }
-    Start-Sleep -Milliseconds 200
     continue
   }
-  try {
-    $dialog = $A::FromHandle($hwnd)
-    # ファイル名の欄は、保存の画面が 1001、開く画面が 1148
-    $edit = Find-Control $dialog '1001' ([System.Windows.Automation.ControlType]::Edit)
-    if (-not $edit) { $edit = Find-Control $dialog '1148' ([System.Windows.Automation.ControlType]::Edit) }
-    if ($edit) {
-      $value = $edit.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern)
-      if ($value.Current.Value -ne $Path) {
-        $step = 'ファイル名を入力しています'
-        $value.SetValue($Path)
-      }
-      else {
-        $step = '決定ボタンを押しています'
-        $byId = New-Object System.Windows.Automation.PropertyCondition $A::AutomationIdProperty, '1'
-        $button = $dialog.FindFirst([System.Windows.Automation.TreeScope]::Children, $byId)
-        if ($button) {
-          $button.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
-          $submitted = $true
-        }
-      }
+  $box = [FileDialog]::FileNameBox($dialog)
+  if ($box -eq [IntPtr]::Zero) {
+    $step = 'ファイル名の欄を探しています'
+  }
+  elseif ([FileDialog]::GetText($box) -ne $Path) {
+    $step = 'ファイル名を入力しています'
+    [FileDialog]::SetText($box, $Path)
+  }
+  else {
+    $step = '決定ボタンを押して、画面が閉じるのを待っています'
+    if ([FileDialog]::PressOk($dialog)) {
+      $submitted = $true
+      Start-Sleep -Seconds 1
     }
   }
-  catch {
-    # 画面の開閉の途中では要素が消えることがあるため、制限時間まで試し直す
-    $step = "$step（$($_.Exception.Message)）"
-  }
-  Start-Sleep -Milliseconds 300
 }
-throw "ファイル選択画面を操作できませんでした：$step`n開いているウィンドウ（プロセス番号 [種類] 題名）：`n$([DialogFinder]::List())"
+throw "ファイル選択画面を操作できませんでした：$step`n開いているウィンドウ（プロセス番号 [種類] 題名）：`n$([FileDialog]::List())"

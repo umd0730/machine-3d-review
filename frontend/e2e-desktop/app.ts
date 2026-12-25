@@ -1,7 +1,7 @@
 // Windows 版のアプリを起動し、WebView2 の画面・Windows の画面・MCP の 3 つの口から操作する。
 import { test as base, chromium, expect, type Browser, type Page } from '@playwright/test';
 import { execFile, spawn, type ChildProcess } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -123,7 +123,8 @@ interface Fixtures {
 export const test = base.extend<Fixtures>({
   // eslint-disable-next-line no-empty-pattern -- Playwright は最初の引数に分割代入を求める
   dir: async ({}, provide) => {
-    const dir = mkdtempSync(join(tmpdir(), 'machine-review-e2e-'));
+    // CI の一時フォルダーは短縮名（RUNNER~1）で返るため、画面に出る正式な名前にそろえる
+    const dir = realpathSync.native(mkdtempSync(join(tmpdir(), 'machine-review-e2e-')));
     await provide(dir);
     // WebView2 の終了は少し遅れるため、消せるまで試す。残っても結果には影響しない
     try {
