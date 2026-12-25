@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   frontend:
-    name: フロントエンド（型・lint・単体・E2E）
+    name: フロントエンド（型・lint・単体）
     runs-on: ubuntu-latest
     timeout-minutes: 30
     defaults:
@@ -29,7 +29,7 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: frontend/package-lock.json
-      - run: npm ci
+      - run: npm ci --prefer-offline --no-fund
       - name: 同梱ファイル（STEP 読込 WASM・ライセンス）を配置
         run: node scripts/copy-vendor.mjs
       - name: 型チェック
@@ -38,17 +38,40 @@ jobs:
         run: npm run lint
       - name: 単体テスト
         run: npm test
+
+  e2e:
+    # 3D 描画は CPU 負荷が高いため、各ランナーは 1 ワーカーのままテスト単位で分ける。
+    name: E2E (${{ matrix.shard }}/${{ strategy.job-total }})
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci --prefer-offline --no-audit --no-fund
+      - name: 同梱ファイル（STEP 読込 WASM・ライセンス）を配置
+        run: node scripts/copy-vendor.mjs
       - name: Playwright のブラウザを導入
         run: npx playwright install --with-deps chromium-headless-shell
       - name: E2E
-        run: npm run e2e
+        run: npm run e2e -- --fully-parallel --shard=${{ matrix.shard }}/${{ strategy.job-total }}
       - name: 失敗時のトレースを保存
         if: failure()
         # 保存容量の上限などで失敗しても、テスト結果の判定は E2E ステップで決まるため止めない
         continue-on-error: true
         uses: actions/upload-artifact@v5
         with:
-          name: playwright-test-results
+          name: playwright-test-results-${{ matrix.shard }}
           path: frontend/test-results/
           retention-days: 7
 
