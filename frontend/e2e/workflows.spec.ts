@@ -255,6 +255,35 @@ test('部品操作：複製・グループ化・削除・元に戻すが連続�
   await expect(page.getByTestId('cycle-time')).toContainText('2.77');
 });
 
+test('複数選択：右クリックと右のパネルから、選んだ部品をまとめてロック・非表示にできる', async ({ page }) => {
+  await openSample(page);
+  await page.getByTestId('mode-model').click();
+  const rows = [page.getByTestId('tree-work'), page.getByTestId('tree-pusher')];
+  const locks = page.getByTestId('left-panel').getByLabel('ロック中', { exact: true }).locator('visible=true');
+  const locked = async () => [await rows[0].locator('[aria-label="ロック中"]').count(), await rows[1].locator('[aria-label="ロック中"]').count()];
+  await rows[0].click();
+  await rows[1].click({ modifiers: ['Control'] });
+  await rows[1].click({ button: 'right' });
+  await expect(page.getByText('2 個の部品をまとめて操作')).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: '名前を変更' })).toBeDisabled();
+  await page.getByRole('menuitem', { name: 'ロック（誤操作を防ぐ）' }).click();
+  await expect(locks).toHaveCount(2);
+  expect(await locked()).toEqual([1, 1]);
+  // ロックは1回の操作として、まとめて元に戻る
+  await page.getByTestId('undo').click();
+  await expect(locks).toHaveCount(0);
+
+  await page.getByTestId('multi-lock').click();
+  await expect(locks).toHaveCount(2);
+  await expect(page.getByTestId('multi-lock')).toHaveText('ロックを解除');
+  await page.getByTestId('multi-lock').click();
+  await expect(locks).toHaveCount(0);
+
+  await rows[0].hover();
+  await rows[0].getByRole('button', { name: /など 2 個を非表示$/ }).click();
+  for (const row of rows) await expect(row.getByRole('button', { name: /を表示$/ })).toBeVisible();
+});
+
 test('保存の催促：10分間保存していないと知らせ、その場で保存できる', async ({ page }) => {
   await page.clock.install();
   await openSample(page);

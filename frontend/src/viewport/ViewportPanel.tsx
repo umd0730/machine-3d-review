@@ -337,6 +337,7 @@ function Hint() {
   const draft = useUi((s) => !!s.commentDraft);
   const teaching = useUi((s) => !!s.teachPointId);
   const node = useDocument((s) => (selection.length === 1 ? s.doc.nodes.find((n) => n.id === selection[0]) : undefined));
+  const lockedCount = useDocument((s) => s.doc.nodes.filter((n) => n.locked && selection.includes(n.id)).length);
   const { left, bottom } = useDock();
 
   const toolName: Partial<Record<Tool, string>> = { move: '移動', rotate: '回転', resize: 'サイズ' };
@@ -345,7 +346,8 @@ function Hint() {
   else if (teaching) hint = 'ハンドルをドラッグして手先を動かします（W 位置・E 向き・Esc で終了）';
   else if (mode !== 'model') hint = null;
   else if (tool === 'mate') hint = mateFrom ? `「${nodeName(mateFrom.moveId)}」を付ける相手の面をクリックしてください（Esc で選び直し）` : '動かす部品の、密着させたい面をクリックしてください（Esc で中止）';
-  else if (toolName[tool] && selection.length !== 1) hint = `${toolName[tool]}：部品を1つ選ぶとハンドルが出ます`;
+  else if (toolName[tool] && (!selection.length || (tool === 'resize' && selection.length > 1))) hint = `${toolName[tool]}：部品を1つ選ぶとハンドルが出ます`;
+  else if (toolName[tool] && selection.length > 1 && lockedCount) hint = lockedCount === selection.length ? 'ロック中の部品は動かせません（右のパネルで解除できます）' : `ロック中の部品 ${lockedCount} 個は動きません`;
   else if (toolName[tool] && node?.locked) hint = 'ロック中の部品は動かせません（右のパネルで解除できます）';
   else if (tool === 'resize' && node && !isResizable(node)) hint = '取り込んだCADとグループは、寸法を変えられません';
   if (!liveEdit && !hint) return null;

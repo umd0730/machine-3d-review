@@ -1,5 +1,5 @@
 // モデル作成の左のパネル：部品の一覧。「部品を追加」の間は、追加する部品の一覧に切り替わる。
-import { Menu, MenuDivider, MenuItem, MenuList, MenuPopover, MenuTrigger, Tooltip, type PositioningVirtualElement } from '@fluentui/react-components';
+import { Menu, MenuDivider, MenuGroupHeader, MenuItem, MenuList, MenuPopover, MenuTrigger, Tooltip, type PositioningVirtualElement } from '@fluentui/react-components';
 import {
   Add20Regular,
   ArrowImport20Regular,
@@ -36,6 +36,7 @@ import {
   ungroupSelection,
   updateNode,
 } from '../app/commands';
+import { setPartsLocked, setPartsVisible } from '../app/operations';
 import { cadSources, isCad } from '../domain/cadTransfer';
 import { groupCandidates } from '../domain/tree';
 import type { SceneNode } from '../domain/types';
@@ -171,6 +172,13 @@ export function LeftPanel() {
 
   const menuNode = menu ? nodes.find((n) => n.id === menu.nodeId) : undefined;
   const groups = menuNode ? groupCandidates(nodes, selection) : [];
+  // 右クリックした部品は必ず選択に含まれるため、メニューの操作は選択した部品すべてに効かせる
+  const picked = menuNode ? nodes.filter((n) => selection.includes(n.id)) : [];
+  const pickedIds = picked.map((n) => n.id);
+  const many = picked.length > 1;
+  const allLocked = picked.every((n) => n.locked);
+  const anyVisible = picked.some((n) => n.visible);
+  const single = many ? '1個ずつ' : undefined;
 
   return (
     <Dock side="left" width={left} label="部品の一覧" testId="left-panel">
@@ -353,10 +361,11 @@ export function LeftPanel() {
                 className={`focus-ring h-5 w-5 shrink-0 place-items-center rounded text-text-3 hover:bg-panel-3 hover:text-text ${
                   node.visible ? 'hidden group-hover:grid' : 'grid text-text-3'
                 }`}
-                aria-label={node.visible ? `${node.name}を非表示` : `${node.name}を表示`}
+                aria-label={`${node.name}${sel && selection.length > 1 ? `など ${selection.length} 個` : ''}を${node.visible ? '非表示' : '表示'}`}
                 onClick={(e) => {
                   e.stopPropagation();
-                  updateNode(node.id, node.visible ? '非表示にする' : '表示する', (n) => void (n.visible = !n.visible));
+                  // 選んだ部品の1つなら、選択中の部品をすべて切り替える
+                  setPartsVisible(sel ? selection : [node.id], !node.visible);
                 }}
               >
                 {node.visible ? <Eye16Regular /> : <EyeOff16Regular />}
@@ -370,11 +379,12 @@ export function LeftPanel() {
         <MenuPopover>
           {menuNode ? (
             <MenuList>
-              <MenuItem icon={<Rename20Regular />} onClick={() => setRenaming(menuNode.id)} secondaryContent="F2">
+              {many ? <MenuGroupHeader>{picked.length} 個の部品をまとめて操作</MenuGroupHeader> : null}
+              <MenuItem icon={<Rename20Regular />} disabled={many} onClick={() => setRenaming(menuNode.id)} secondaryContent={single ?? 'F2'}>
                 名前を変更
               </MenuItem>
               <MenuItem icon={<ZoomFit20Regular />} onClick={() => cameraApi.fit(useUi.getState().selection)} secondaryContent="F">
-                この部品を大きく映す
+                {many ? '選んだ部品を大きく映す' : 'この部品を大きく映す'}
               </MenuItem>
               <MenuDivider />
               <MenuItem icon={<Copy20Regular />} onClick={duplicateSelection} secondaryContent="Ctrl+D">
@@ -403,19 +413,21 @@ export function LeftPanel() {
                   グループに追加
                 </MenuItem>
               )}
-              {menuNode.kind === 'group' ? (
+              {picked.some((n) => n.kind === 'group') ? (
                 <MenuItem icon={<GroupDismiss20Regular />} onClick={ungroupSelection} secondaryContent="Ctrl+Shift+G">
                   グループ解除
                 </MenuItem>
               ) : null}
-              {menuNode.parentId ? (
-                <MenuItem icon={<ArrowCircleUp20Regular />} onClick={() => moveNodes(useUi.getState().selection, null)}>
+              {picked.some((n) => n.parentId) ? (
+                <MenuItem icon={<ArrowCircleUp20Regular />} onClick={() => moveNodes(pickedIds, null)}>
                   親子関係を解除（最上位へ）
                 </MenuItem>
               ) : null}
               <MenuDivider />
               <MenuItem
                 icon={<Flow20Regular />}
+                disabled={many}
+                secondaryContent={single}
                 onClick={() => {
                   addAction(menuNode.id);
                 }}
@@ -424,16 +436,20 @@ export function LeftPanel() {
               </MenuItem>
               <MenuItem
                 icon={<ArrowSwap20Regular />}
-                disabled={(motionCount.get(menuNode.id) ?? 0) + reviews.filter((r) => r.anchor.nodeId === menuNode.id).length === 0}
+                secondaryContent={single}
+                disabled={many || (motionCount.get(menuNode.id) ?? 0) + reviews.filter((r) => r.anchor.nodeId === menuNode.id).length === 0}
                 onClick={() => setTransferFrom(menuNode.id)}
               >
                 動きと指摘を別の部品へ引き継ぐ…
               </MenuItem>
               <MenuItem
-                icon={menuNode.locked ? <LockOpen16Regular /> : <LockClosed16Regular />}
-                onClick={() => updateNode(menuNode.id, menuNode.locked ? 'ロック解除' : 'ロック', (n) => void (n.locked = !n.locked))}
+                icon={allLocked ? <LockOpen16Regular /> : <LockClosed16Regular />}
+                onClick={() => setPartsLocked(pickedIds, !allLocked)}
               >
-                {menuNode.locked ? 'ロックを解除' : 'ロック（誤操作を防ぐ）'}
+                {allLocked ? 'ロックを解除' : 'ロック（誤操作を防ぐ）'}
+              </MenuItem>
+              <MenuItem icon={anyVisible ? <EyeOff16Regular /> : <Eye16Regular />} onClick={() => setPartsVisible(pickedIds, !anyVisible)}>
+                {anyVisible ? '非表示にする' : '表示する'}
               </MenuItem>
               <MenuDivider />
               <MenuItem icon={<Delete20Regular />} onClick={deleteSelection} secondaryContent="Delete">

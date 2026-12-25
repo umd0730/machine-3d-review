@@ -1,13 +1,15 @@
 // 選択中の部品をマウスで移動・回転・サイズ変更するギズモ。
 import { TransformControls } from '@react-three/drei';
 import { useFrame, useThree } from '@react-three/fiber';
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Box3, MathUtils, Matrix4, Vector3, type Group, type PerspectiveCamera } from 'three';
 import { findSnap, mergeByNode, neighborsOf, touches, type PartBox, type Snap } from '../domain/contact';
 import { formatParams, isResizable, resizedParams } from '../domain/resize';
 import type { SceneNode } from '../domain/types';
 import { useDocument } from '../store/documentStore';
 import { useUi } from '../store/uiStore';
+import { topLevelIds } from '../domain/tree';
+import { matrixToTransform } from '../domain/pose';
 import { nodeName, SIDE_LABEL, surroundings, useContacts } from './assembly';
 import { baseGroups } from './registry';
 
@@ -18,6 +20,7 @@ const MAGNET_PX = 10;
 export const SNAP = { move: 10, rotateDeg: 15, size: 5 } as const;
 
 const round1 = (v: number) => Math.round(v * 10) / 10 + 0;
+const signed = (v: number) => `${round1(v) > 0 ? '+' : ''}${round1(v)}`;
 const round2 = (v: number) => Math.round(v * 100) / 100;
 
 interface ResizeDrag {
@@ -36,14 +39,124 @@ interface MoveDrag {
 const KEYS = ['x', 'y', 'z'] as const;
 const AXIS_ALIGNED = (m: Matrix4) => m.elements.slice(0, 11).every((v) => Math.abs(v) < 1e-4 || Math.abs(Math.abs(v) - 1) < 1e-4);
 
+/** 選んだ部品のうち、まとめて動かすもの。ロック中の部品と、選んだ親と一緒に動く部品は除く。 */
+const movableIds = (nodes: SceneNode[], ids: string[]) => {
+  const locked = new Set(nodes.filter((n) => n.locked).map((n) => n.id));
+  return topLevelIds(nodes, ids.filter((id) => !locked.has(id)));
+};
+
+interface GroupDrag {
+  pivot: Matrix4;
+  parts: { id: string; obj: Group; local: Matrix4; parent: Matrix4 }[];
+}
+
+/** 複数の部品を、位置関係を保ったまままとめて移動・回転するギズモ。選んだ部品の中心に出す。 */
+function MultiGizmo({ ids, tool }: { ids: string[]; tool: 'move' | 'rotate' }) {
+  const [pivot, setPivot] = useState<Group | null>(null);
+  const drag = useRef<GroupDrag | null>(null);
+
+  // 動かしていない間は、元に戻した後や再生中も部品の中心に合わせ続ける
+  useFrame(() => {
+    if (!pivot || drag.current) return;
+    const box = new Box3();
+    const at = new Vector3();
+    for (const id of ids) {
+      const g = baseGroups.get(id);
+      if (g) box.expandByPoint(g.getWorldPosition(at));
+    }
+    if (box.isEmpty()) return;
+    box.getCenter(pivot.position);
+    pivot.rotation.set(0, 0, 0);
+  });
+
+  const start = () => {
+    if (!pivot) return;
+    pivot.updateMatrix();
+    const parts = ids.flatMap((id) => {
+      const obj = baseGroups.get(id);
+      if (!obj?.parent) return [];
+      obj.updateMatrix();
+      return [{ id, obj, local: obj.matrix.clone(), parent: obj.parent.matrixWorld.clone() }];
+    });
+    drag.current = { pivot: pivot.matrix.clone(), parts };
+    change();
+  };
+
+  /** ドラッグの始めからの、ワールド座標での動きを各部品の親の座標系に直した配置。 */
+  const moved = (d: GroupDrag, p: GroupDrag['parts'][number]) => {
+    const world = pivot!.matrix.clone().multiply(d.pivot.clone().invert());
+    return p.parent.clone().invert().multiply(world).multiply(p.parent).multiply(p.local);
+  };
+
+  const change = () => {
+    const d = drag.current;
+    if (!d || !pivot) return;
+    const from = new Vector3().setFromMatrixPosition(d.pivot);
+    // 中心は半端な位置にあるため、位置ではなく動かした量を刻みに合わせ、部品の並びを崩さない
+    if (tool === 'move' && gizmoSettings.snap) pivot.position.sub(from).divideScalar(SNAP.move).round().multiplyScalar(SNAP.move).add(from);
+    pivot.updateMatrix();
+    for (const p of d.parts) moved(d, p).decompose(p.obj.position, p.obj.quaternion, p.obj.scale);
+    const by = pivot.position.clone().sub(from);
+    const turn = [pivot.rotation.x, pivot.rotation.y, pivot.rotation.z].map((v) => Math.round(MathUtils.radToDeg(v)));
+    const amount = tool === 'move' ? `X ${signed(by.x)} / Y ${signed(by.y)} / Z ${signed(by.z)} mm` : `X ${turn[0]}° / Y ${turn[1]}° / Z ${turn[2]}°`;
+    useUi.getState().setLiveEdit(`${d.parts.length} 個：${amount}`);
+  };
+
+  const commit = () => {
+    const d = drag.current;
+    drag.current = null;
+    useUi.getState().setLiveEdit(null);
+    if (!d || !pivot) return;
+    pivot.updateMatrix();
+    if (pivot.matrix.equals(d.pivot)) return;
+    const next = new Map(d.parts.map((p) => [p.id, matrixToTransform(moved(d, p))]));
+    useDocument.getState().apply(`部品 ${next.size} 個を${tool === 'move' ? '移動' : '回転'}`, (doc) => {
+      for (const n of doc.nodes) {
+        const t = next.get(n.id);
+        // 移動だけなら、角度に計算の誤差を入れない
+        if (t) n.transform = tool === 'move' ? { position: t.position, rotation: n.transform.rotation } : t;
+      }
+    });
+  };
+
+  return (
+    <>
+      <group ref={setPivot} />
+      {pivot ? (
+        <TransformControls
+          object={pivot}
+          mode={tool === 'move' ? 'translate' : 'rotate'}
+          space="world"
+          rotationSnap={gizmoSettings.snap ? MathUtils.degToRad(SNAP.rotateDeg) : null}
+          size={0.85}
+          onMouseDown={start}
+          onObjectChange={change}
+          onMouseUp={commit}
+        />
+      ) : null}
+    </>
+  );
+}
+
+/** 選択に合わせて、1個用か複数用のギズモを出す。 */
 export function Gizmo() {
-  const camera = useThree((s) => s.camera) as PerspectiveCamera;
-  const viewHeight = useThree((s) => s.size.height);
   const tool = useUi((s) => s.tool);
   const selection = useUi((s) => s.selection);
   // 部品を動かせるのは、モデル作成のときだけにする
   const editing = useUi((s) => s.mode === 'model' && !s.aiOpen && !s.presentation && !s.teachPointId);
-  const id = selection.length === 1 && editing ? selection[0] : null;
+  const nodes = useDocument((s) => s.doc.nodes);
+  const ids = useMemo(() => (selection.length > 1 ? movableIds(nodes, selection) : []), [nodes, selection]);
+  if (!editing) return null;
+  if (selection.length === 1) return <SingleGizmo />;
+  return ids.length && (tool === 'move' || tool === 'rotate') ? <MultiGizmo key={`${tool}:${ids.join()}`} ids={ids} tool={tool} /> : null;
+}
+
+function SingleGizmo() {
+  const camera = useThree((s) => s.camera) as PerspectiveCamera;
+  const viewHeight = useThree((s) => s.size.height);
+  const tool = useUi((s) => s.tool);
+  const selection = useUi((s) => s.selection);
+  const id = selection.length === 1 ? selection[0] : null;
   const node = useDocument((s) => (id ? s.doc.nodes.find((n) => n.id === id) : undefined));
   const [obj, setObj] = useState<Group | null>(null);
   const drag = useRef<ResizeDrag | null>(null);

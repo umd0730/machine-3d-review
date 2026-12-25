@@ -79,6 +79,12 @@ export function setPartsVisible(ids: string[], visible: boolean) {
   });
 }
 
+export function setPartsLocked(ids: string[], locked: boolean) {
+  apply(locked ? 'ロック' : 'ロック解除', (d) => {
+    for (const n of d.nodes) if (ids.includes(n.id)) n.locked = locked;
+  });
+}
+
 // ---------------- 工程 ----------------
 
 export function removeAction(id: string) {
