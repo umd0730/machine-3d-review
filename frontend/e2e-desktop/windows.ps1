@@ -36,7 +36,7 @@ public static class FileDialog {
   [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr parent, EnumProc proc, IntPtr arg);
   [DllImport("user32.dll")] static extern int GetDlgCtrlID(IntPtr hwnd);
   [DllImport("user32.dll")] static extern IntPtr GetDlgItem(IntPtr dialog, int id);
-  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr SendMessage(IntPtr hwnd, uint msg, IntPtr w, string text);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr SendMessage(IntPtr hwnd, uint msg, IntPtr w, IntPtr l);
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr SendMessage(IntPtr hwnd, uint msg, IntPtr w, StringBuilder text);
   [DllImport("user32.dll")] static extern bool PostMessage(IntPtr hwnd, uint msg, IntPtr w, IntPtr l);
 
@@ -53,7 +53,11 @@ public static class FileDialog {
     }, IntPtr.Zero);
     return found;
   }
-  public static void SetText(IntPtr box, string text) { SendMessage(box, 0x000C, IntPtr.Zero, text); } // WM_SETTEXT
+  // 1文字ずつ打ち込む。WM_SETTEXT で置き換えると、保存の画面は表示だけが変わり、元の名前のまま既定の場所へ保存する
+  public static void Type(IntPtr box, string text) {
+    SendMessage(box, 0x00B1, IntPtr.Zero, (IntPtr)(-1)); // EM_SETSEL：今の名前をすべて選ぶ
+    foreach (char c in text) SendMessage(box, 0x0102, (IntPtr)c, (IntPtr)1); // WM_CHAR
+  }
   public static string GetText(IntPtr box) {
     var text = new StringBuilder(1024);
     SendMessage(box, 0x000D, (IntPtr)text.Capacity, text); // WM_GETTEXT
@@ -114,7 +118,7 @@ while ((Get-Date) -lt $until) {
   }
   elseif ([FileDialog]::GetText($box) -ne $Path) {
     $step = 'ファイル名を入力しています'
-    [FileDialog]::SetText($box, $Path)
+    [FileDialog]::Type($box, $Path)
   }
   else {
     $step = '決定ボタンを押して、画面が閉じるのを待っています'
