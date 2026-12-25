@@ -5,7 +5,7 @@ import { strFromU8, unzipSync } from 'fflate';
 import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { projectToScreen, type Point } from '../e2e/viewport';
+import { projectToScreen, waitForNextFrame, type Point } from '../e2e/viewport';
 import { expect, test } from './app';
 
 const AUTO_SAVE_WAIT = 90_000; // 既定の間隔（1分）に、確認の周期と書き込みの余裕を足した時間
@@ -108,8 +108,18 @@ test('CAD取込：STEPの組立を取り込んで選び、保存して開き直�
   const { min, max } = (await app.call('get_parts', { partIds: [plate] })).parts[0].world.bounds;
   const spot: Point = [min[0] + 6, min[1] + 6, max[2]];
   const camera: Point = [spot[0], spot[1] - 100, spot[2] + 600];
+  // 取込の直後は全体を映す移動が続き、先に視点を決めても上書きされるため、止まるのを待つ
+  let last = '';
+  await expect
+    .poll(async () => {
+      const now = JSON.stringify((await app.call('set_view', {})).camera);
+      const still = now === last;
+      last = now;
+      return still;
+    }, { intervals: [1000] })
+    .toBe(true);
   await app.call('set_view', { camera: { position: camera, target: spot }, selectPartIds: [] });
-  await page.waitForTimeout(500); // 視点の変更が描かれるのを待つ
+  await waitForNextFrame(page);
   const at = (await projectToScreen(page, camera, spot))(spot);
   await page.mouse.click(...at);
   await expect.poll(selected).toEqual([root]);

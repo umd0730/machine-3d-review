@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { strToU8, zipSync } from 'fflate';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { projectToScreen, waitForSampleFrame, type Point } from './viewport';
+import { projectToScreen, waitForNextFrame, waitForSampleFrame, waitForStillCamera, type Point } from './viewport';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- 結果の形はツールごとに違う
 const call = async (page: Page, tool: string, args: object = {}): Promise<any> => {
@@ -33,8 +33,9 @@ async function setUp(page: Page, partAdditions: object[]): Promise<Record<string
 
 /** 視点を決めて、ワールド座標の点が映る画面上の位置を求める関数を返す。 */
 async function view(page: Page, position: Point, target: Point) {
+  await waitForStillCamera(page);
   await call(page, 'set_view', { camera: { position, target } });
-  await page.waitForTimeout(300);
+  await waitForNextFrame(page);
   return projectToScreen(page, position, target);
 }
 

@@ -1,7 +1,7 @@
 // 外部 AI（MCP）のツールを、ブラウザ版バックエンドの窓口から呼んで確かめる。通信と認証は Go の単体テストで確かめる。
 import { expect, test, type Page } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
-import { waitForSampleFrame } from './viewport';
+import { waitForNextFrame, waitForSampleFrame, waitForStillCamera } from './viewport';
 
 interface Output {
   error?: string;
@@ -36,6 +36,8 @@ test('MCP：編集ツールはすべて revision を必須にし、名前は重�
 });
 
 test('MCP：部品と工程をまとめて変えると画面へすぐ出て、1回で元に戻せる', async ({ page }) => {
+  // 通知は短時間で消える。3Dの初回描画で画面が止まる間に見逃さないよう、描画を待ってから操作する
+  await waitForSampleFrame(page);
   const res = await edit(page, 'apply_changes', {
     partAdditions: [{ partId: 'cover', kind: 'box', name: '安全カバー', parentId: 'frame', position: [-500, -300, 715], params: { width: 80 } }],
     partChanges: [{ partId: 'chute', position: [190, -300, 705] }],
@@ -47,11 +49,10 @@ test('MCP：部品と工程をまとめて変えると画面へすぐ出て、1�
   expect(res.error).toBeUndefined();
   expect(res.data.changed).toBe(true);
   expect(res.data.cycleTimeAfter).toBe(res.data.cycleTime);
-  // 通知は 3.5 秒で消えるため、描画の遅い環境でも見逃さないよう先に確かめる
-  await expect(page.getByText(/^AI：/)).toBeVisible();
   const id = res.data.created.cover;
   await expect(page.getByText('安全カバー').first()).toBeVisible();
   await expect(page.getByTestId('cycle-time')).not.toContainText('2.77');
+  await expect(page.getByText(/^AI：/)).toBeVisible();
   const { parts } = await read(page, 'get_parts', { partIds: [id], time: 0 });
   expect(parts[0].world.bounds).toEqual({ min: [-540, -400, 715], max: [-460, -200, 815] });
 
@@ -139,10 +140,11 @@ test('MCP：レビューの登録・更新・返信ができ、登録時の視�
 });
 
 test('MCP：撮影は画面の時刻と視点を変えず、再生時刻の指定は画面へ反映する', async ({ page }) => {
+  await waitForStillCamera(page);
   await read(page, 'set_playback', { time: 0.5 });
   const before = (await read(page, 'set_view', { view: 'front' })).camera;
   // 床グリッドの濃淡は、次の描画で新しい視点に合う
-  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+  await waitForNextFrame(page);
   const at = async (time: number) => call(page, 'capture_screenshot', { time, view: 'iso', maxWidth: 640 });
   const [a, b, a2] = [await at(0), await at(2.2), await at(0)];
   expect(a.data).toMatchObject({ time: 0, width: 640, height: 384 });

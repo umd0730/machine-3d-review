@@ -60,7 +60,7 @@ interface DocumentState {
 
   /**
    * 文書を変更して履歴に積む。mergeKey が直前と同じで短時間なら1つの操作にまとめる
-   * （数値入力の連続変更などで履歴が細かくなりすぎないようにする）。
+   * （数値入力の連続変更などで履歴が細かくなりすぎないようにする）。dragKey のキーは、途中で手を止めても1つにまとめる。
    * recipe が文書を返した場合は、それに置き換える。
    */
   apply: (label: string, recipe: (draft: ProjectDoc) => void | ProjectDoc, mergeKey?: string) => void;
@@ -71,6 +71,10 @@ interface DocumentState {
   markSaved: (doc: ProjectDoc, filePath: string) => void;
   setWorkspace: (id: string) => void;
 }
+
+const DRAG = 'drag:';
+/** 1回のドラッグ中の変更を、かかった時間によらず1件にまとめるための mergeKey。ドラッグを始めるたびに作る。 */
+export const dragKey = (target: string) => `${DRAG}${target}:${Date.now()}`;
 
 const derive = (doc: ProjectDoc) => {
   const schedule = computeSchedule(doc);
@@ -100,7 +104,7 @@ export const useDocument = create<DocumentState>((set, get) => ({
     if (next === doc) return;
     const now = Date.now();
     // AI の操作はまとめず、1回の呼び出しを1件にする
-    const merge = editSource === 'user' && mergeKey !== undefined && mergeKey === lastMergeKey && now - lastMergeAt < 1500 && past.length > 0;
+    const merge = editSource === 'user' && mergeKey !== undefined && mergeKey === lastMergeKey && (mergeKey.startsWith(DRAG) || now - lastMergeAt < 1500) && past.length > 0;
     set({
       doc: next,
       revision: revision + 1,

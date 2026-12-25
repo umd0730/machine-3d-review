@@ -16,6 +16,35 @@ export async function waitForSampleFrame(page: Page) {
   })).toBeGreaterThan(0);
 }
 
+/**
+ * 3D の準備が終わり、視点が止まるのを待つ。
+ * 起動・新規作成・取込の直後は、少し遅れて全体を映す移動が始まる。その前に視点を指定しても上書きされる。
+ */
+export async function waitForStillCamera(page: Page) {
+  await page.waitForFunction(() => '__machineReviewMcp' in window);
+  await page.evaluate(async () => {
+    const { call } = (window as unknown as { __machineReviewMcp: { call: (t: string, a: object) => Promise<{ data?: { camera: unknown } }> } }).__machineReviewMcp;
+    let last = '';
+    let since = 0;
+    let frames = 0;
+    // 描画が遅い環境でも移動の開始を見逃さないよう、時間と描画回数の両方で確かめる
+    while (frames < 10 || performance.now() - since < 500) {
+      await new Promise((r) => requestAnimationFrame(r));
+      const camera = (await call('set_view', {})).data?.camera;
+      const now = camera ? JSON.stringify(camera) : '';
+      if (now && now === last) frames++;
+      else {
+        last = now;
+        since = performance.now();
+        frames = 0;
+      }
+    }
+  });
+}
+
+/** 直前に変えた視点が、描画とクリックの判定に反映されるのを待つ。 */
+export const waitForNextFrame = (page: Page) => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+
 /** 今の視点（カメラの位置と注視点）で、ワールド座標の点が映る画面上の位置を求める関数を返す。 */
 export async function projectToScreen(page: Page, position: Point, target: Point) {
   const box = (await page.getByTestId('viewport').locator('canvas').first().boundingBox())!;
