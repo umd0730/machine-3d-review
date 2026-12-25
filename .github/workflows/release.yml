@@ -42,19 +42,21 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: frontend/package-lock.json
-      - name: Wails CLI を導入
-        run: go install github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0
-      - name: フロントエンドの依存関係を導入
-        working-directory: frontend
-        run: npm ci
-      - name: リリース前の検証（型・lint・単体テスト）
-        working-directory: frontend
+      - name: Go とフロントエンドを並行して準備・検証
+        shell: bash
         run: |
+          # 両方が成功するまで、バインディングを再生成するビルドには進まない。
+          (
+            go install github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0 &&
+            go test ./internal/...
+          ) &
+          go_pid=$!
+          cd frontend
+          npm ci --prefer-offline --no-fund
           npm run typecheck
           npm run lint
           npm test
-      - name: Go の単体テスト
-        run: go test ./internal/...
+          wait "$go_pid"
       - name: NSIS（インストーラー作成ツール）を用意
         shell: pwsh
         run: |
@@ -63,7 +65,7 @@ jobs:
           if (-not (Test-Path "$dir\makensis.exe")) { throw "makensis.exe が見つかりません" }
           $dir | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
       - name: ビルド（bin/machine3d-v<バージョン>-windows-amd64-installer.exe）
-        run: wails3 task windows:package ARCH=amd64
+        run: wails3 task windows:package ARCH=amd64 FRONTEND_DEPS_INSTALLED=true
       - name: 成果物名を決める
         id: meta
         shell: bash
@@ -100,4 +102,5 @@ jobs:
             bin/${{ steps.meta.outputs.name }}.exe
             bin/${{ steps.meta.outputs.name }}.exe.sha256
           if-no-files-found: error
+          compression-level: 0
           retention-days: 30
