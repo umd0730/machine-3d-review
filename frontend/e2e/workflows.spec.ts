@@ -217,6 +217,8 @@ test('CAD取込：GLB の部品階層が保たれ、構想モデルの動作を�
 
 test('部品どうしの引き継ぎ：右クリックから、選んだ部品へ動きと指摘を移せる', async ({ page }) => {
   await openSample(page);
+  // 通知は短時間で消える。3Dの初回描画で画面が止まる間に見逃さないよう、描画を待ってから操作する
+  await waitForSampleFrame(page);
   await page.getByTestId('mode-model').click();
   await page.getByTestId('tree-pusher').click({ button: 'right' });
   await page.getByText('動きと指摘を別の部品へ引き継ぐ…').click();
@@ -238,6 +240,8 @@ test('誤操作防止：削除の確認は初期フォーカスがキャンセ�
 
 test('部品操作：複製・グループ化・削除・元に戻すが連続して行える', async ({ page }) => {
   await openSample(page);
+  // 通知は短時間で消える。3Dの初回描画で画面が止まる間に見逃さないよう、描画を待ってから操作する
+  await waitForSampleFrame(page);
   await page.getByTestId('mode-model').click();
   const rows = page.locator('[data-testid^="tree-"]');
   const before = await rows.count();
