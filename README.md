@@ -257,7 +257,7 @@ MCPに対応したAI（Claude Code・Codex・OpenCode・Pi・T3 Code・GitHub Co
 
 ## 開発者向け情報
 
-ビルド・テスト・ディレクトリ構成・ファイル形式の内部仕様・拡張方法・リリース手順は [docs/development.md](docs/development.md) を参照してください。
+ビルド・テスト・ディレクトリ構成・ファイル形式の内部仕様・拡張方法・リリース手順は [docs/development.md](docs/development.md) を参照してください。製品の判断基準は [docs/PRODUCT.md](docs/PRODUCT.md)、社外秘情報の扱いと通信の範囲は [docs/SECURITY.md](docs/SECURITY.md) にまとめています。
 
 ## 同梱ライセンス
 
