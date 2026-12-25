@@ -1,0 +1,52 @@
+{
+  "name": "machine-review-frontend",
+  "private": true,
+  "version": "0.5.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build:dev": "tsc -b && vite build --minify false --mode development",
+    "build": "tsc -b && vite build --mode production",
+    "preview": "vite preview",
+    "typecheck": "tsc -b",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "e2e": "playwright test",
+    "prebuild": "node scripts/copy-vendor.mjs",
+    "prebuild:dev": "node scripts/copy-vendor.mjs",
+    "predev": "node scripts/copy-vendor.mjs"
+  },
+  "dependencies": {
+    "@fluentui/react-components": "9.75.3",
+    "@fluentui/react-icons": "2.0.348",
+    "@react-three/drei": "10.7.9",
+    "@react-three/fiber": "9.8.2",
+    "@wailsio/runtime": "3.1.0",
+    "fflate": "0.8.4",
+    "immer": "11.2.15",
+    "occt-import-js": "0.0.23",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "three": "0.187.0",
+    "three-mesh-bvh": "0.8.3",
+    "zustand": "5.1.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@playwright/test": "1.66.1",
+    "@tailwindcss/vite": "4.3.5",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "@types/three": "0.187.0",
+    "@vitejs/plugin-react": "6.3.1",
+    "eslint": "10.17.0",
+    "eslint-plugin-react-hooks": "7.1.1",
+    "geist": "1.10.0",
+    "globals": "17.15.0",
+    "tailwindcss": "4.3.5",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.76.0",
+    "vite": "8.4.4",
+    "vitest": "5.1.2"
+  }
+}

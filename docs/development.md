@@ -1,0 +1,132 @@
+# 開発ガイド（Machine Review）
+
+アプリの開発・ビルド・テスト・内部仕様・リリース運用をまとめた開発者向けドキュメントです。利用者向けの説明はルートの [README.md](../README.md) を参照してください。
+
+## 必要な環境・ツール
+
+- Go 1.26 以降
+- Node.js 22 以降
+- Wails v3 CLI（`go install github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0`）
+- Windows で実行・ビルドする場合：WebView2 ランタイム（Windows 10/11 は標準で導入済み）
+- インストーラー作成時：NSIS（`makensis`）
+
+## 開発・ビルド・検証コマンド
+
+```bash
+# 初回の依存関係導入
+cd frontend && npm ci && cd ..
+
+# デスクトップ版の開発起動（Windows）
+wails3 task dev
+
+# ブラウザ単体での画面開発・確認（保存はダウンロード、開くはファイル選択で代替）
+cd frontend && npm run dev
+# http://localhost:9245/?backend=browser を開く
+
+# Windows 向け実行ファイルビルド（bin/machine3d.exe。Linux からのクロスビルド可）
+wails3 task windows:build
+
+# Windows インストーラー作成（bin/machine3d-v<バージョン>-windows-amd64-installer.exe）
+wails3 task windows:package ARCH=amd64
+
+# フロントエンド検証
+cd frontend
+npm run typecheck && npm run lint && npm test   # 型チェック・lint・単体テスト
+npx playwright install chromium-headless-shell   # 初回のみ
+npm run e2e                                      # 業務フローの E2E（ブラウザ版バックエンド。ポートは E2E_PORT で変更可、既定 9300）
+
+# Go 検証（main / services は Wails の GTK/WebKitGTK 依存があるため internal を対象）
+go vet ./internal/... && go test ./internal/...
+```
+
+## ディレクトリ構成
+
+| パス | 内容 |
+| --- | --- |
+| `main.go`, `services/` | Wails のエントリーポイントと、保存・読込・取込・復旧・MCP中継のサービス |
+| `internal/mcpserver/` | MCP の通信（Streamable HTTP）・認証・入力検査。実処理は画面側へ中継 |
+| `internal/project/` | `.m3r` の読み書き、作業フォルダ、復旧データ、設定ファイル、最近使ったファイル |
+| `internal/windowsize/` | ウィンドウサイズの保持・補正 |
+| `frontend/src/domain/` | データ型、旧形式の変換、速度プロファイル、スケジュール計算、姿勢計算、密着の計算、ロボットの関節角と経路、部品構成操作、CADへの引き継ぎ、干渉確認と「要対応」の集計、案の分岐と比較（純関数） |
+| `frontend/src/store/` | ドキュメント（Undo/Redo）、画面状態、最近の色、CADへの引き継ぎ、案の比較、AI・MCP状態、設定 |
+| `frontend/src/ai/` | AIへの指示文生成、形状のテキスト化、AI変更データの検査と反映（純関数） |
+| `frontend/src/mcp/` | MCP ツールの定義・処理、AIクライアントごとの接続設定生成 |
+| `frontend/src/viewport/` | 3D表示（React Three Fiber）、ギズモ、面合わせと密着の表示、動作とロボット位置のガイド、コメントピン、撮影、配置計算、案を並べる描画 |
+| `frontend/src/ui/`, `frontend/src/app/` | 画面部品と操作コマンド・レビューと比較の干渉確認・自動復旧タイマー |
+| `frontend/src/importers/` | CAD取込（STEP は Web Worker で読み込み） |
+| `frontend/src/backend/` | デスクトップ版／ブラウザ版のバックエンド抽象化 |
+| `samples/` | 試用・確認用のサンプル CAD ファイル |
+| `promo/` | 紹介動画と README 先頭ループ画像の生成スクリプト群 |
+
+## ファイル形式（`.m3r`）とローカルデータ
+
+### `.m3r` アーカイブ構造
+
+zip 形式で次を格納します。
+
+```text
+project.json                        モデル・動作・レビュー・案（format と version 付き）
+assets/<sha256先頭16桁>.<拡張子>    取り込んだCADファイル（内容が同じなら1つに重複排除）
+```
+
+- 保存時は一時ファイルに書き込んでから原子的置換を行います。途中で失敗しても元のファイルは壊れません。
+- 置き換え前のファイルは `<ファイル名>.m3r.bak` として1世代残します。
+- **案（分岐）**：編集中の案の内容は、これまでと同じく文書の直下（`meta.stage`・`nodes`・`scenario`・`reviews`）に置きます。他の案は `proposals[].content` に同じ形で持ち、編集中の案（`activeProposalId`）の `content` は `null` です。`assets` は全案で共有します。
+- **`version`**：案が1つなら `2`、2つ以上なら `3` で保存します。案を知らない版が、他の案を捨てて上書き保存するのを防ぐためです。案を持たない以前のファイルは「最初の案」として開きます。
+- 壊れた案があれば、その案だけを除いて警告し、残りを開きます。元のファイルは上書き保存時に `.m3r.bak` へ残ります。
+- `project.json` の上限は 64 MiB です。超える場合は、開けないファイルを作らないよう保存を中止します。
+- 読込時は形式・サイズ・パスを検査し、欠けた項目は補正して開きます（補正内容は画面に表示）。
+
+座標と `version`：
+
+- 座標は右手系で、X が右、Y が奥、Z が上です（単位は mm・度・秒）。
+- `version` 2 以降がこの座標系です。`version` 1（Y が上）は、読込時に `frontend/src/domain/migrate.ts` が見た目の配置と動きを保って変換します。
+- 取込で選んだ上方向が形式の既定（glTF は Y、ほかは Z）と違うときは、形状は変えずに最上位の部品（`importRoot`）の `rotation` を X 軸まわりに ±90° にします（`frontend/src/importers/upAxis.ts`）。選択そのものは `.m3r` に保存しません。
+- アプリが対応するより新しい `version` のファイルは開かずに、アプリの更新を案内します。
+- 工程が運ぶワークは `carry`、ロボットの登録位置は `scenario.points` に保存します。
+
+### ローカル保存データ（`%LOCALAPPDATA%\MachineReview\`）
+
+| パス | 内容 |
+| --- | --- |
+| `settings.json` | テーマ・作成者名・最近の色・設定画面で選んだAIの種類・取込で前回選んだ上方向（ファイルの種類ごと）（破損時は `settings.json.broken` に退避） |
+| `mcp.json` | MCP サーバーの有効/無効・ポート番号・256bitトークン（破損時は停止・再生成） |
+| `recovery.json` | 未保存の変更がある間、20秒ごとに保存される復旧データ |
+| `workspaces/<ID>/` | 作業中の取込CADファイル |
+
+### 干渉と指摘の対応付け
+
+ファイル形式を変えないため、干渉の「問題なし」と、干渉から作った指摘は、`reviews` の1件として保存し、本文の最後に `［干渉の確認：<部品ID>|<部品ID>］`・`［干渉の指摘：…］` の目印を付けます（`frontend/src/domain/hits.ts`）。画面とAIへの指示文では目印を隠します。以前の版のアプリで開くと、目印は本文の一部として見えます。
+
+## 画面の構成
+
+- 作業の段（`uiStore.mode`）は、モデル作成 `model`・動作作成 `motion`・レビュー `review` と、案の比較 `compare` です。
+- 画面の端に固定するパネルの寸法は、`frontend/src/viewport/placement.ts` の `dockInsets` だけで決めます。3Dの投影・視点ボタン・通知・ピンの登録フォームも同じ値を使うため、パネルを増やすときはここへ加えてください。
+- ボタン・入力欄・タグ・見出しは `frontend/src/ui/kit.tsx` を使い、寸法・角丸・文字の大きさを揃えます。
+
+## 拡張の受け口
+
+- **AIによるモデル生成・更新**：`frontend/src/ai/result.ts` の `buildAiPlan` が、AIの変更データ（`machine-review-ai-result` 形式）を検査して文書へ反映します。API 等で直接つなぐ場合も同じ形式を利用できます。指示文の正は `frontend/src/ai/prompt.ts` です。
+- **MCP ツールの追加**：`frontend/src/mcp/tools/` に名前・説明・入力スキーマ・処理を1件追加すると、起動時に Go 側へ自動登録されます（Go 側の変更は不要）。文書を変更するツールは `editTool` で作ると、`revision` 照合・履歴登録・画面通知が共通で付きます。
+- **接続する AI クライアントの追加**：`frontend/src/mcp/clients.ts` の一覧に追加します。
+- **干渉確認**：計算は `frontend/src/domain/interference.ts`、形状の取り出しと時間の上限は `frontend/src/viewport/interferenceCheck.ts` にあり、レビュー・案の比較・MCP ツールが同じ計算を使います。結果は文書に保存せず、形・配置・表示・動きが変わると調べ直します（`frontend/src/app/checkKey.ts`）。
+- **PLC 連携**：シナリオは `frontend/src/domain/schedule.ts` の `computeSchedule` が開始条件から絶対時刻を求める純関数です。開始条件に PLC 信号を追加する場合はここを拡張します。
+
+## アイコン・サンプル・紹介動画・同梱ファイル
+
+- **アプリアイコン**：元データは `build/appicon.svg` です。変更した場合は 1024×1024 の `build/appicon.png` を書き出し、`wails3 task common:generate:icons` で `build/windows/icon.ico` を再生成します。画面左上のロゴとファビコンは `frontend/public/appicon.svg` を使うため、同じ内容に揃えてください。
+- **サンプル CAD**：`samples/` 内のサンプル CAD（`rotary-assembly_animated.glb` を除く生成物）は `node frontend/scripts/make-samples.mjs` で再生成できます。
+- **紹介動画とループ画像**：生成手順・構成・編集箇所は [promo/README.md](../promo/README.md) を参照してください。
+- **同梱ファイル（STEP 読込・ライセンス）**：`frontend/scripts/copy-vendor.mjs`（`predev` / `prebuild` / `prebuild:dev` で自動実行）が、`occt-import-js` の WebAssembly とライセンスファイルを `frontend/public/occt/` へ、`geist`・`occt-import-js`・OCCT のライセンス全文を `frontend/public/licenses/` へ複製します。
+
+## CI/CD とリリース手順（GitHub Actions）
+
+| ワークフロー | きっかけ | 内容 |
+| --- | --- | --- |
+| `.github/workflows/ci.yml` | `main` への push、プルリクエスト、手動 | フロントエンドの型チェック・lint・単体テスト・E2E、Go（`internal/`）の vet と単体テスト |
+| `.github/workflows/release.yml` | `v` で始まるタグの push（例：`v0.3.2`）、手動 | Windows ランナーで検証後に `wails3 task windows:package ARCH=amd64` でインストーラーを作成し、SHA-256 とともに同じタグの GitHub Release に添付（Release が無ければ下書きを作成）。手動実行時は Artifacts（30日保存）に出力 |
+
+- **タグ push 前のバージョン更新**：`build/config.yml`・`build/windows/info.json`・`build/windows/nsis/wails_tools.nsh` のバージョンを、タグ（先頭の `v` を除く）と一致させてください。一致しないと最初の確認ステップでビルドが停止します（`frontend/package.json` のバージョンも合わせて更新します）。
+- **下書き Release の事前作成**：Release の作成者を本人にしたい場合は、タグを push する前に `gh release create vX.Y.Z --draft --title vX.Y.Z --notes-file <ノート>` で下書きを作成します。ビルドはその下書きに添付するだけなので、添付を確認してから `gh release edit vX.Y.Z --draft=false` で公開してください。
+- **容量上限について**：Release の添付ファイルは Actions の成果物保存容量（Artifacts）を消費しないため、容量上限でタグビルドが止まることはありません。
+- **失敗時の対処**：対象 Run の失敗したステップのログを確認し、修正後は同じタグを付け直さずに次のバージョンのタグを打つか、Actions 画面から「Re-run jobs」で再実行してください。

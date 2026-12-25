@@ -1,0 +1,30 @@
+# Node / フロントエンド
+node_modules/
+dist/
+.vite/
+*.tsbuildinfo
+
+# Wails / Task ビルド出力
+bin/
+.task/
+# インストーラー作成時に wails3 が書き出す WebView2 の導入プログラム
+/build/windows/nsis/MicrosoftEdgeWebview2Setup.exe
+
+# 紹介動画の作業用ファイルと、容量の大きい完成動画
+promo/.work/
+promo/*.mp4
+
+# Git管理外の一時モック・説明HTML・推敲作業ディレクトリ
+.design-mocks/
+/docs/design/
+.eli5/
+/frontend/.eli5/
+.yomiyasu/
+
+# ローカル環境・Python補助・OS
+.env
+.env.*
+__pycache__/
+.venv/
+*.pyc
+.DS_Store

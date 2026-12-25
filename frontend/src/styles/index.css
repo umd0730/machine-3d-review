@@ -1,0 +1,434 @@
+@import 'tailwindcss';
+
+/* フォントはオフラインで使えるようアプリに同梱する */
+@font-face {
+  font-family: 'Geist';
+  src: url('../../node_modules/geist/dist/fonts/geist-sans/Geist-Variable.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: block;
+}
+@font-face {
+  font-family: 'Geist Mono';
+  src: url('../../node_modules/geist/dist/fonts/geist-mono/GeistMono-Variable.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: block;
+}
+
+/* ui-moments 着想：Obsidian（ダーク）／Porcelain（ライト）の中立スタジオ設計トークン */
+:root,
+[data-theme='dark'] {
+  --bg: #0b0b0c;
+  --panel: rgba(17, 17, 19, 0.84);
+  --panel-solid: #111113;
+  --panel-2: #161618;
+  --panel-3: #222225;
+  --raised: #1e1e22;
+  --rail: rgb(250 250 250 / 0.1);
+  --scrim: rgb(11 11 12 / 0.72);
+  --glow: rgb(250 250 250 / 0.045);
+
+  --line: rgb(250 250 250 / 0.09);
+  --line-2: rgb(250 250 250 / 0.17);
+
+  --text: #fafafa;
+  --text-2: #c8c8cd;
+  --text-3: #a5a7b1;
+  --text-4: rgb(250 250 250 / 0.28);
+
+  --accent: #b3f5d5;
+  --on-accent: #0b0b0c;
+  --accent-text: #b3f5d5;
+  --accent-soft: color-mix(in srgb, var(--accent) 11%, transparent);
+  --accent-line: color-mix(in srgb, var(--accent) 43%, transparent);
+
+  --ok: #34d399;
+  --ok-soft: rgb(52 211 153 / 0.14);
+  --warn: #f59e0b;
+  --warn-soft: rgb(245 158 11 / 0.14);
+  --err: #f87171;
+  --err-soft: rgb(248 113 113 / 0.14);
+  --linear: #60a5fa;
+  --rotary: #a78bfa;
+
+  --viewport: #0d0e11;
+  --grid: #1e2026;
+  --grid-major: #2d313b;
+  --bar-move: rgba(96, 165, 250, 0.18);
+  --bar-move-line: rgba(96, 165, 250, 0.45);
+  --bar-move-text: #dbeafe;
+  --bar-rot: rgba(167, 139, 250, 0.18);
+  --bar-rot-line: rgba(167, 139, 250, 0.48);
+  --bar-rot-text: #ede9fe;
+  --bar-wait: rgba(245, 158, 11, 0.13);
+  --bar-wait-line: rgba(245, 158, 11, 0.45);
+  --playhead: #fb7185;
+
+  --glass-shadow: 0 1px 2px rgb(0 0 0 / 0.52), 0 14px 36px rgb(0 0 0 / 0.4);
+  --glass-highlight: inset 0 1px 0 rgb(250 250 250 / 0.065);
+  --shadow: var(--glass-shadow);
+
+  --ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --spring: cubic-bezier(0.3, 1.45, 0.5, 1);
+  --d-fast: 180ms;
+  --d-med: 260ms;
+  color-scheme: dark;
+}
+
+[data-theme='light'] {
+  --bg: #f4f4f6;
+  --panel: rgba(255, 255, 255, 0.88);
+  --panel-solid: #ffffff;
+  --panel-2: #f2f2f3;
+  --panel-3: #e7e7e9;
+  --raised: #ffffff;
+  --rail: rgb(24 24 27 / 0.09);
+  --scrim: rgb(244 244 246 / 0.72);
+  --glow: rgb(24 24 27 / 0.035);
+
+  --line: rgb(24 24 27 / 0.09);
+  --line-2: rgb(24 24 27 / 0.17);
+
+  --text: #18181b;
+  --text-2: #45454b;
+  --text-3: #595b65;
+  --text-4: rgb(24 24 27 / 0.28);
+
+  --accent: #12624b;
+  --on-accent: #fafafa;
+  --accent-text: #12624b;
+  --accent-soft: color-mix(in srgb, var(--accent) 11%, transparent);
+  --accent-line: color-mix(in srgb, var(--accent) 43%, transparent);
+
+  --ok: #059669;
+  --ok-soft: rgb(5 150 105 / 0.11);
+  --warn: #b45309;
+  --warn-soft: rgb(180 83 9 / 0.11);
+  --err: #dc2626;
+  --err-soft: rgb(220 38 38 / 0.11);
+  --linear: #2563eb;
+  --rotary: #7c3aed;
+
+  --viewport: #f1f2f5;
+  --grid: #dcdfe5;
+  --grid-major: #c2c6d0;
+  --bar-move: rgba(37, 99, 235, 0.13);
+  --bar-move-line: rgba(37, 99, 235, 0.42);
+  --bar-move-text: #1e3a8a;
+  --bar-rot: rgba(124, 58, 237, 0.13);
+  --bar-rot-line: rgba(124, 58, 237, 0.42);
+  --bar-rot-text: #4c1d95;
+  --bar-wait: rgba(180, 83, 9, 0.11);
+  --bar-wait-line: rgba(180, 83, 9, 0.42);
+  --playhead: #e11d48;
+
+  --glass-shadow: 0 1px 2px rgb(0 0 0 / 0.07), 0 12px 30px rgb(0 0 0 / 0.09);
+  --glass-highlight: inset 0 1px 0 rgb(255 255 255 / 0.85);
+  --shadow: var(--glass-shadow);
+  color-scheme: light;
+}
+
+@theme {
+  --color-bg: var(--bg);
+  --color-panel: var(--panel);
+  --color-panel-solid: var(--panel-solid);
+  --color-panel-2: var(--panel-2);
+  --color-panel-3: var(--panel-3);
+  --color-raised: var(--raised);
+  --color-rail: var(--rail);
+  --color-glow: var(--glow);
+  --color-line: var(--line);
+  --color-line-2: var(--line-2);
+  --color-text: var(--text);
+  --color-text-2: var(--text-2);
+  --color-text-3: var(--text-3);
+  --color-text-4: var(--text-4);
+  --color-accent: var(--accent);
+  --color-on-accent: var(--on-accent);
+  --color-accent-text: var(--accent-text);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-line: var(--accent-line);
+  --color-ok: var(--ok);
+  --color-ok-soft: var(--ok-soft);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --color-err: var(--err);
+  --color-err-soft: var(--err-soft);
+  --color-linear: var(--linear);
+  --color-rotary: var(--rotary);
+  --font-sans: 'Geist', 'Yu Gothic UI', 'Meiryo UI', 'Noto Sans CJK JP', sans-serif;
+  --font-mono: 'Geist Mono', 'Noto Sans Mono CJK JP', 'BIZ UDGothic', monospace;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  font-feature-settings: 'palt' 1;
+}
+
+.num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: normal;
+}
+
+.thin-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-2) transparent;
+}
+
+.focus-ring:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* フロートガラス島：3Dキャンバス上に浮かぶ半透明パネル */
+.glass-island {
+  background: var(--panel);
+  backdrop-filter: blur(22px) saturate(1.45);
+  -webkit-backdrop-filter: blur(22px) saturate(1.45);
+  border: 1px solid var(--line);
+  box-shadow: var(--glass-shadow), var(--glass-highlight);
+}
+
+.glass-pill {
+  background: var(--panel);
+  backdrop-filter: blur(18px) saturate(1.4);
+  -webkit-backdrop-filter: blur(18px) saturate(1.4);
+  border: 1px solid var(--line);
+  box-shadow: var(--glass-shadow), var(--glass-highlight);
+}
+
+/* 触覚的なマイクロインタラクション */
+.tactile {
+  transition:
+    background var(--d-fast) var(--ease),
+    border-color var(--d-fast) var(--ease),
+    color var(--d-fast) var(--ease),
+    transform var(--d-fast) var(--spring),
+    opacity var(--d-fast) var(--ease);
+}
+.tactile:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+/* 段階的開示のアコーディオン */
+.disclosure-body {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 240ms var(--ease);
+}
+.disclosure-body[data-open='true'] {
+  grid-template-rows: 1fr;
+}
+.disclosure-inner {
+  overflow: hidden;
+  min-height: 0;
+}
+
+/* ui-moments 着想：Ink Switch（インク拡散＋スプリングノブ） */
+.ink-switch {
+  position: relative;
+  width: 38px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid var(--line-2);
+  border-radius: 999px;
+  background: var(--rail);
+  overflow: hidden;
+  isolation: isolate;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: border-color var(--d-fast) var(--ease);
+}
+.ink-switch-fill {
+  position: absolute;
+  inset: 0;
+  background: var(--accent);
+  clip-path: circle(0px at 11px 50%);
+  transition: clip-path 360ms var(--ease);
+}
+.ink-switch[aria-checked='true'] {
+  border-color: var(--accent);
+}
+.ink-switch[aria-checked='true'] .ink-switch-fill {
+  clip-path: circle(40px at 27px 50%);
+}
+.ink-switch-knob {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  background: var(--text);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.35);
+  transition:
+    transform 360ms var(--spring),
+    background 220ms var(--ease);
+}
+.ink-switch[aria-checked='true'] .ink-switch-knob {
+  transform: translateX(16px);
+  background: var(--on-accent);
+}
+
+/* ui-moments 着想：垂直ラベルモーフィング（保存・送信フィードバック） */
+.swap-stack {
+  display: grid;
+  overflow: hidden;
+}
+.swap-stack > * {
+  grid-area: 1 / 1;
+  transition:
+    transform 320ms var(--spring),
+    opacity 200ms var(--ease);
+}
+.swap-stack > [data-slot='idle'] {
+  transform: translateY(0);
+  opacity: 1;
+}
+.swap-stack > [data-slot='done'] {
+  transform: translateY(115%);
+  opacity: 0;
+}
+[data-state='done'] .swap-stack > [data-slot='idle'] {
+  transform: translateY(-115%);
+  opacity: 0;
+}
+[data-state='done'] .swap-stack > [data-slot='done'] {
+  transform: translateY(0);
+  opacity: 1;
+}
+
+/* Fluent UI Menu ポップオーバーを ui-moments のガラス質感に統一 */
+.fui-MenuPopover {
+  background: var(--panel-solid) !important;
+  border: 1px solid var(--line-2) !important;
+  border-radius: 12px !important;
+  box-shadow: var(--glass-shadow) !important;
+  padding: 5px !important;
+  color: var(--text) !important;
+}
+.fui-MenuItem {
+  border-radius: 8px !important;
+  font-size: 13px !important;
+  color: var(--text-2) !important;
+}
+.fui-MenuItem:hover,
+.fui-MenuItem:focus-visible {
+  background: var(--panel-3) !important;
+  color: var(--text) !important;
+}
+.fui-MenuDivider {
+  background-color: var(--line) !important;
+}
+.fui-Tooltip__content {
+  background: var(--panel-solid) !important;
+  color: var(--text) !important;
+  border: 1px solid var(--line-2) !important;
+  border-radius: 999px !important;
+  padding: 4px 10px !important;
+  font-size: 11px !important;
+  box-shadow: var(--glass-shadow) !important;
+}
+
+@keyframes modal-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+.animate-modal-in {
+  animation: modal-in 200ms var(--ease) both;
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+.animate-toast-in {
+  animation: toast-in 240ms var(--spring) both;
+}
+
+.pin-enter {
+  animation: pin-pop 200ms var(--spring);
+}
+@keyframes pin-pop {
+  from {
+    transform: translate(-50%, -100%) scale(0.6);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
+
+/* 再生位置のつまみ。帯の位置と揃うよう、つまみの幅を 14px に固定する。 */
+.scrub-range {
+  appearance: none;
+  height: 28px;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.scrub-range:disabled {
+  cursor: default;
+  opacity: 0.4;
+}
+.scrub-range::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(to right, var(--accent) var(--at), var(--line-2) var(--at));
+}
+.scrub-range::-moz-range-track {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(to right, var(--accent) var(--at), var(--line-2) var(--at));
+}
+.scrub-range::-webkit-slider-thumb {
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  margin-top: -5px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.scrub-range::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.scrub-range:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+  border-radius: 6px;
+}

@@ -1,0 +1,17 @@
+{
+	"fixed": {
+		"file_version": "0.5.0",
+		"product_version": "0.5.0"
+	},
+	"info": {
+		"0409": {
+			"FileVersion": "0.5.0",
+			"ProductVersion": "0.5.0",
+			"CompanyName": "yumd",
+			"FileDescription": "Machine Review - 設備の3D構想・動作検討・設計レビュー",
+			"LegalCopyright": "© 2026, yumd",
+			"ProductName": "Machine Review",
+			"Comments": "オフラインで動作します"
+		}
+	}
+}

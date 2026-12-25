@@ -1,0 +1,6 @@
+interface:
+  display_name: "Japanese-Ask"
+  short_description: "質問の背景と選択肢を補い、自然な日本語でその場で判断できる形に整える"
+  default_prompt: "$japanese-ask を使って、次の質問と背景・選択肢を、その場で判断できる日本語に整えてください。"
+policy:
+  allow_implicit_invocation: true

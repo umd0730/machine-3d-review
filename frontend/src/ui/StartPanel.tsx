@@ -1,0 +1,64 @@
+// 部品のない新しい装置の画面：部品を置く・CADを取り込む・AIに作らせる・サンプルやファイルを開く。
+import { ArrowImport20Regular, ChevronRight16Regular, FolderOpen20Regular, History20Regular, SlideMultiple20Regular, Sparkle20Regular } from '@fluentui/react-icons';
+import type { ReactNode } from 'react';
+import { importModels, newProject, openProject } from '../app/commands';
+import { useAi } from '../store/aiStore';
+import { useDock } from '../viewport/dock';
+import { AddPalette } from './AddPalette';
+import { fileName, useRecent } from './Header';
+import { Btn, Dock, PanelHead } from './kit';
+
+function Way({ icon, title, note, testId, onClick }: { icon: ReactNode; title: string; note: string; testId: string; onClick: () => void }) {
+  return (
+    <button type="button" data-testid={testId} onClick={onClick} className="focus-ring tactile flex w-full items-center gap-3 rounded-[10px] border border-line-2 bg-panel-2 px-3.5 py-3 text-left text-text hover:bg-panel-3">
+      <span className="shrink-0 text-text-2">{icon}</span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-[14px] font-semibold">{title}</span>
+        <span className="block text-[12px] text-text-3">{note}</span>
+      </span>
+      <ChevronRight16Regular className="shrink-0 text-text-3" />
+    </button>
+  );
+}
+
+export function StartPanel() {
+  const { left } = useDock();
+  const recent = useRecent();
+  return (
+    <>
+      <Dock side="left" width={left} label="部品を追加" testId="left-panel">
+        <PanelHead title="部品を置いて始める" sub="選ぶと3Dの中央に置かれます。" />
+        <AddPalette />
+      </Dock>
+      <section
+        aria-label="ほかの始め方"
+        data-testid="start-ways"
+        className="thin-scroll fixed z-20 flex max-h-[calc(100vh-84px)] w-[min(440px,calc(100vw-288px))] -translate-1/2 flex-col gap-2.5 overflow-y-auto rounded-xl border border-line-2 bg-panel-solid p-5 shadow-(--shadow)"
+        style={{ left: `calc(${left}px + (100vw - ${left}px) / 2)`, top: 'calc(60px + (100vh - 60px) / 2)' }}
+      >
+        <h2 className="text-[16px] font-semibold text-text">ほかの始め方</h2>
+        <Way testId="empty-import" icon={<ArrowImport20Regular />} title="CADを取り込む" note="STEP・GLB・STL・OBJ" onClick={() => importModels()} />
+        <Way testId="empty-ai-new" icon={<Sparkle20Regular />} title="AIに作らせる" note="作りたい装置を書くと、AIへの指示文を作ります" onClick={() => useAi.getState().open('new')} />
+        <Way testId="empty-sample" icon={<SlideMultiple20Regular />} title="サンプル装置を開く" note="押出し搬送ユニット。操作を試せます" onClick={() => newProject(true)} />
+        <div className="mt-1.5 flex items-center">
+          <h3 className="flex-1 text-[13px] font-semibold text-text">最近使ったファイル</h3>
+          <Btn small icon={<FolderOpen20Regular />} onClick={() => openProject()}>
+            開く…
+          </Btn>
+        </div>
+        {recent.length ? (
+          <div className="flex flex-col">
+            {recent.slice(0, 4).map((p) => (
+              <button key={p} type="button" title={p} onClick={() => openProject(p)} className="focus-ring tactile flex h-9 items-center gap-2.5 rounded-lg px-2 text-left text-[13px] text-text hover:bg-panel-3">
+                <History20Regular className="shrink-0 text-text-3" />
+                <span className="truncate">{fileName(p)}</span>
+              </button>
+            ))}
+          </div>
+        ) : (
+          <p className="text-[12px] text-text-3">まだありません。</p>
+        )}
+      </section>
+    </>
+  );
+}

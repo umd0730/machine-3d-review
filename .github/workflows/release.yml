@@ -1,0 +1,103 @@
+# v から始まるタグ（例：v0.2.0）を push すると、Windows 版をビルドして GitHub Release に添付する。
+# - 添付するのはインストーラー（PC 全体へのインストール。管理者権限が必要）。
+# - 同じタグの Release（下書き可）が既にあれば、そこへインストーラーと SHA-256 を上書き添付する。
+# - 無ければ下書きの Release を作って添付する。公開は内容を確認してから手動で行う。
+# Release の添付ファイルは Actions の成果物保存容量（Artifacts）を使わない。
+# 手動実行（workflow_dispatch）では Release を作らず、成果物（Artifacts）に保存する。
+name: Release build
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    name: Windows 版ビルド
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - name: タグとアプリのバージョンが一致するか確認
+        if: github.ref_type == 'tag'
+        shell: bash
+        run: |
+          want="${GITHUB_REF_NAME#v}"
+          cfg=$(sed -n 's/^  version: "\(.*\)".*/\1/p' build/config.yml)
+          info=$(sed -n 's/.*"ProductVersion": "\(.*\)".*/\1/p' build/windows/info.json)
+          nsis=$(sed -n 's/.*define INFO_PRODUCTVERSION "\(.*\)".*/\1/p' build/windows/nsis/wails_tools.nsh)
+          echo "tag=$want config.yml=$cfg info.json=$info wails_tools.nsh=$nsis"
+          if [ "$cfg" != "$want" ] || [ "$info" != "$want" ] || [ "$nsis" != "$want" ]; then
+            echo "::error::タグ（$GITHUB_REF_NAME）と build/config.yml・build/windows/info.json・build/windows/nsis/wails_tools.nsh のバージョンが一致しません。バージョンを合わせてから次のタグを打ってください。"
+            exit 1
+          fi
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Wails CLI を導入
+        run: go install github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0
+      - name: フロントエンドの依存関係を導入
+        working-directory: frontend
+        run: npm ci
+      - name: リリース前の検証（型・lint・単体テスト）
+        working-directory: frontend
+        run: |
+          npm run typecheck
+          npm run lint
+          npm test
+      - name: Go の単体テスト
+        run: go test ./internal/...
+      - name: NSIS（インストーラー作成ツール）を用意
+        shell: pwsh
+        run: |
+          $dir = "${env:ProgramFiles(x86)}\NSIS"
+          if (-not (Test-Path "$dir\makensis.exe")) { choco install nsis -y --no-progress }
+          if (-not (Test-Path "$dir\makensis.exe")) { throw "makensis.exe が見つかりません" }
+          $dir | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
+      - name: ビルド（bin/machine3d-v<バージョン>-windows-amd64-installer.exe）
+        run: wails3 task windows:package ARCH=amd64
+      - name: 成果物名を決める
+        id: meta
+        shell: bash
+        run: |
+          version=$(sed -n 's/.*define INFO_PRODUCTVERSION "\(.*\)".*/\1/p' build/windows/nsis/wails_tools.nsh)
+          name="machine3d-v${version}-windows-amd64-installer"
+          test -f "bin/$name.exe"
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+      - name: SHA-256 を記録
+        shell: pwsh
+        env:
+          ASSET: ${{ steps.meta.outputs.name }}
+        run: (Get-FileHash "bin/$env:ASSET.exe" -Algorithm SHA256).Hash | Out-File -Encoding ascii "bin/$env:ASSET.exe.sha256"
+      - name: GitHub Release に添付（タグ push 時）
+        if: github.ref_type == 'tag'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          ASSET: ${{ steps.meta.outputs.name }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "bin/$ASSET.exe" "bin/$ASSET.exe.sha256" --clobber
+          else
+            gh release create "$TAG" "bin/$ASSET.exe" "bin/$ASSET.exe.sha256" \
+              --draft --verify-tag --title "$TAG" --notes "リリースノートは公開前に記入する。"
+          fi
+      - name: 成果物として保存（手動実行時）
+        if: github.ref_type != 'tag'
+        uses: actions/upload-artifact@v5
+        with:
+          name: ${{ steps.meta.outputs.name }}
+          path: |
+            bin/${{ steps.meta.outputs.name }}.exe
+            bin/${{ steps.meta.outputs.name }}.exe.sha256
+          if-no-files-found: error
+          retention-days: 30
