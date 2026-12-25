@@ -190,6 +190,8 @@ export const browserBackend: Backend = {
   },
   // 保存のたびにダウンロードになるため、自動では保存しない
   autoSave: null,
+  // 開発・テスト用でインストールしないため、新しい版を確認しない
+  openUrl: null,
   async open() {
     const [f] = await pickFiles('.m3r', false);
     if (!f) return { cancelled: true, path: '', project: '', workspaceId: WORKSPACE };

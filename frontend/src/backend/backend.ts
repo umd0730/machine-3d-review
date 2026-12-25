@@ -104,6 +104,8 @@ export interface Backend {
   onCloseRequested(cb: () => void): () => void;
   /** 確認が済んだのでウィンドウを閉じる */
   confirmClose(): Promise<void>;
+  /** 利用者の既定のブラウザで URL を開く。新しい版を案内しない環境では null */
+  openUrl: ((url: string) => Promise<void>) | null;
   /** 外部 AI（Codex・Claude Code など）との接続 */
   mcp: McpBackend;
 }

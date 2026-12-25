@@ -29,9 +29,10 @@ jobs:
           cfg=$(sed -n 's/^  version: "\(.*\)".*/\1/p' build/config.yml)
           info=$(sed -n 's/.*"ProductVersion": "\(.*\)".*/\1/p' build/windows/info.json)
           nsis=$(sed -n 's/.*define INFO_PRODUCTVERSION "\(.*\)".*/\1/p' build/windows/nsis/wails_tools.nsh)
-          echo "tag=$want config.yml=$cfg info.json=$info wails_tools.nsh=$nsis"
-          if [ "$cfg" != "$want" ] || [ "$info" != "$want" ] || [ "$nsis" != "$want" ]; then
-            echo "::error::タグ（$GITHUB_REF_NAME）と build/config.yml・build/windows/info.json・build/windows/nsis/wails_tools.nsh のバージョンが一致しません。バージョンを合わせてから次のタグを打ってください。"
+          pkg=$(sed -n 's/^  "version": "\(.*\)".*/\1/p' frontend/package.json)
+          echo "tag=$want config.yml=$cfg info.json=$info wails_tools.nsh=$nsis package.json=$pkg"
+          if [ "$cfg" != "$want" ] || [ "$info" != "$want" ] || [ "$nsis" != "$want" ] || [ "$pkg" != "$want" ]; then
+            echo "::error::タグ（$GITHUB_REF_NAME）と build/config.yml・build/windows/info.json・build/windows/nsis/wails_tools.nsh・frontend/package.json のバージョンが一致しません。バージョンを合わせてから次のタグを打ってください。"
             exit 1
           fi
       - uses: actions/setup-node@v5
