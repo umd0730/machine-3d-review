@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { strToU8, zipSync } from 'fflate';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { projectToScreen, type Point } from './viewport';
+import { projectToScreen, waitForSampleFrame, type Point } from './viewport';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- 結果の形はツールごとに違う
 const call = async (page: Page, tool: string, args: object = {}): Promise<any> => {
@@ -271,6 +271,8 @@ test('取込：上方向をファイルの種類ごとに選べ、選択を次�
   // 起動し直しても前回の選択が初期値になる。取り込む種類だけを尋ね、キー操作は確認の中に留まる
   await page.reload();
   await page.waitForFunction(() => '__machineReviewMcp' in window);
+  // 3D の初回描画で画面が長く止まると、キー操作から時間が経ちすぎて、ブラウザがファイル選択を開かないことがある（CI の失敗からの推定）
+  await waitForSampleFrame(page);
   await pick([step]);
   await expect(dialog.getByRole('radiogroup')).toHaveCount(1);
   await expect(axis('STEP', 'Yが上')).toBeChecked();
