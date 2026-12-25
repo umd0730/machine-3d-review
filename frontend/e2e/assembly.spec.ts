@@ -331,6 +331,7 @@ test('取込：3DでSTEPの組立をクリックすると全体を選び、ダ�
   await page.waitForTimeout(600);
   await page.mouse.dblclick(...at);
   await expect.poll(selected).toEqual([plate]);
+  await expect(page.getByTestId(`tree-${plate}`)).toBeInViewport(); // 一覧でも、閉じていた段を開いて示す
 
   // 選択をやめると、組立全体の選択に戻る。面合わせも組立ごと動かす
   await page.keyboard.press('Escape');

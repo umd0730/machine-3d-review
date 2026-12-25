@@ -120,7 +120,8 @@ export function LeftPanel() {
     let p = map.get(selection[0])?.parentId ?? null;
     const ui = useUi.getState();
     while (p) {
-      if (ui.expanded[p] === false) ui.setExpanded(p, true);
+      // 2段目以降は、開閉していなければ閉じている
+      if (!ui.expanded[p]) ui.setExpanded(p, true);
       p = map.get(p)?.parentId ?? null;
     }
     requestAnimationFrame(() => listRef.current?.querySelector(`[data-node="${selection[0]}"]`)?.scrollIntoView({ block: 'nearest' }));
