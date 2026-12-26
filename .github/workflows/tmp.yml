@@ -76,8 +76,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
-        rep: [1, 2, 3, 4, 5]
+        shard: [3]
+        rep: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
     runs-on: windows-latest
     timeout-minutes: 15
     steps:
@@ -90,7 +90,7 @@ jobs:
           # 最初のファイル選択画面は開くまで数十秒かかるため、アプリの起動と並行して一度開いておく
           Start-Process -NoNewWindow bin/winctl.exe warm
           cd frontend
-          node node_modules/@playwright/test/cli.js test --config playwright.desktop.config.ts --fully-parallel --shard=${{ matrix.shard }}/3
+          node node_modules/@playwright/test/cli.js test --config playwright.desktop.config.ts -g CAD --repeat-each=3
       - name: 失敗時の画面を保存
         if: failure()
         continue-on-error: true

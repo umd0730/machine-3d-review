@@ -169,14 +169,15 @@ func chooseFile(pid uint32, path string) error {
 			}
 		}
 	}
-	return fmt.Errorf("ファイル選択画面を操作できませんでした：%s\n開いているウィンドウ（プロセス番号 [種類] 題名）：\n%s", step, listWindows())
+	return fmt.Errorf("ファイル選択画面を操作できませんでした：%s\n開いているウィンドウ（プロセス番号 [種類] 題名）：\n%s", step, listWindows(pid))
 }
 
-func listWindows() string {
+// listWindows は、表示中のウィンドウと、pid のプロセスの非表示のウィンドウを返す。
+func listWindows(pid uint32) string {
 	var b strings.Builder
 	visit = func(hwnd uintptr) bool {
-		if visible(hwnd) {
-			fmt.Fprintf(&b, "%d [%s] %s\n", processID(hwnd), text(getClassName, hwnd), text(getWindowText, hwnd))
+		if hidden := !visible(hwnd); !hidden || processID(hwnd) == pid {
+			fmt.Fprintf(&b, "%s%d [%s] %s\n", map[bool]string{true: "（非表示）"}[hidden], processID(hwnd), text(getClassName, hwnd), text(getWindowText, hwnd))
 		}
 		return true
 	}
@@ -228,7 +229,7 @@ func warm() error {
 func closeWindow(pid uint32) error {
 	hwnd := findWindow(pid, appClass)
 	if hwnd == 0 {
-		return fmt.Errorf("アプリのウィンドウが見つかりません。開いているウィンドウ：\n%s", listWindows())
+		return fmt.Errorf("アプリのウィンドウが見つかりません。開いているウィンドウ：\n%s", listWindows(pid))
 	}
 	if ok, _, err := postMessage.Call(hwnd, wmClose, 0, 0); ok == 0 {
 		return fmt.Errorf("ウィンドウを閉じる要求を送れません: %w", err)
