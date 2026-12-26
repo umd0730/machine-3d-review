@@ -45,6 +45,7 @@ Windows の PC では次のように実行する。普段使っているアプ�
 
 ```bash
 wails3 task windows:build ARCH=amd64 EXTRA_TAGS=e2e
+go build -o bin/winctl.exe ./frontend/e2e-desktop/winctl   # ファイル選択画面を操作するプログラム
 cd frontend && npm run e2e:desktop
 ```
 

@@ -10,11 +10,20 @@ import { promisify } from 'node:util';
 
 const run = promisify(execFile);
 const EXE = process.env.MACHINE_REVIEW_EXE ?? fileURLToPath(new URL('../../bin/machine3d.exe', import.meta.url));
-const SCRIPT = fileURLToPath(new URL('./windows.ps1', import.meta.url));
+const WINCTL = process.env.WINCTL_EXE ?? fileURLToPath(new URL('../../bin/winctl.exe', import.meta.url));
 const TOKEN = 'e2e'.padEnd(64, '0');
 
-const windows = (action: 'dialog' | 'close' | 'screenshot', ...args: string[]) =>
-  run('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', SCRIPT, '-Action', action, ...args]);
+/** 画面全体を画像に残す。遅いが、失敗したときしか使わないため PowerShell で済ませる。 */
+const captureScreen = (path: string) =>
+  run('powershell.exe', [
+    '-NoProfile',
+    '-Command',
+    `Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+$area = [System.Windows.Forms.SystemInformation]::VirtualScreen
+$image = New-Object System.Drawing.Bitmap $area.Width, $area.Height
+[System.Drawing.Graphics]::FromImage($image).CopyFromScreen($area.Location, [System.Drawing.Point]::Empty, $area.Size)
+$image.Save('${path.replaceAll("'", "''")}', [System.Drawing.Imaging.ImageFormat]::Png)`,
+  ]);
 
 function freePort(): Promise<number> {
   return new Promise((resolve, reject) => {
@@ -37,7 +46,7 @@ export class DesktopApp {
 
   /** localAppData を利用者のデータの置き場として起動する。普段使っているデータには触れない。 */
   static async launch(localAppData: string): Promise<DesktopApp> {
-    if (!existsSync(EXE)) throw new Error(`${EXE} がありません。先に wails3 task windows:build EXTRA_TAGS=e2e を実行してください`);
+    for (const exe of [EXE, WINCTL]) if (!existsSync(exe)) throw new Error(`${exe} がありません。docs/development.md の「Windows 版の E2E」の手順でビルドしてください`);
     const [debugPort, mcpPort] = [await freePort(), await freePort()];
     const dataDir = join(localAppData, 'MachineReview');
     mkdirSync(dataDir, { recursive: true });
@@ -69,12 +78,12 @@ export class DesktopApp {
 
   /** Windows のファイル選択画面に path を入力して決定する。 */
   async chooseFile(path: string) {
-    await test.step('ファイル選択画面の操作', () => windows('dialog', '-ProcessId', String(this.process.pid), '-Path', path));
+    await test.step('ファイル選択画面の操作', () => run(WINCTL, ['dialog', String(this.process.pid), path]));
   }
 
   /** ウィンドウの × ボタンと同じ操作で閉じる。未保存なら、アプリは確認を出して開いたままになる。 */
   async requestClose() {
-    await test.step('×ボタンの操作', () => windows('close', '-ProcessId', String(this.process.pid)));
+    await test.step('×ボタンの操作', () => run(WINCTL, ['close', String(this.process.pid)]));
   }
 
   get running() {
@@ -146,7 +155,7 @@ export const test = base.extend<Fixtures>({
     if (info.status !== info.expectedStatus) {
       // ファイル選択画面はページの画像に写らないため、画面全体も残す
       const path = info.outputPath('screen.png');
-      await windows('screenshot', '-Path', path).then(() => info.attach('screen', { path }), (e: unknown) => console.warn(String(e)));
+      await captureScreen(path).then(() => info.attach('screen', { path }), (e: unknown) => console.warn(String(e)));
     }
     await test.step('アプリの終了', async () => {
       for (const app of apps) await app.dispose();

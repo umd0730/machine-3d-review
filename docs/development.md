@@ -147,6 +147,7 @@ E2E_PREVIEW=1 npm run e2e -- --fully-parallel --shard=3/18
 
 ```bash
 wails3 task windows:build ARCH=amd64 EXTRA_TAGS=e2e
+go build -o bin/winctl.exe ./frontend/e2e-desktop/winctl   # ファイル選択画面を操作するプログラム
 cd frontend && npm run e2e:desktop
 ```
 

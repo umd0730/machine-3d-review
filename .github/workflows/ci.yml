@@ -156,12 +156,13 @@ jobs:
           (go vet ./internal/... && go test ./internal/...) &
           test_pid=$!
           ~/go/bin/wails3 task windows:build ARCH=amd64 EXTRA_TAGS=e2e FRONTEND_DEPS_INSTALLED=true
+          GOOS=windows CGO_ENABLED=0 go build -o bin/winctl.exe ./frontend/e2e-desktop/winctl
           wait "$test_pid"
       # Windows ランナーで依存関係を入れ直さずに済むよう、テストに要るものだけをまとめて渡す。
       - name: Windows 版 E2E の一式をまとめる
         run: |
           tar -czf desktop-e2e.tgz \
-            bin/machine3d.exe \
+            bin/machine3d.exe bin/winctl.exe \
             frontend/package.json frontend/playwright.desktop.config.ts \
             frontend/e2e frontend/e2e-desktop frontend/src/viewport/placement.ts \
             frontend/node_modules/@playwright frontend/node_modules/playwright frontend/node_modules/playwright-core \
