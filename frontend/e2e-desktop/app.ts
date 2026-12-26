@@ -42,7 +42,15 @@ export class DesktopApp {
     private readonly browser: Browser,
     private readonly process: ChildProcess,
     private readonly mcpPort: number,
+    /** アプリがこれまでに出したログ */
+    private readonly log: () => string,
   ) {}
+
+  /** 失敗したときに、画面の内容とアプリのログを CI のログへ出す。 */
+  async report() {
+    const screen = await this.page.locator('body').ariaSnapshot({ timeout: 5_000 }).catch((e: unknown) => String(e));
+    console.log(`アプリの画面：\n${screen}\nアプリのログ：\n${this.log()}`);
+  }
 
   /** localAppData を利用者のデータの置き場として起動する。普段使っているデータには触れない。 */
   static async launch(localAppData: string): Promise<DesktopApp> {
@@ -55,7 +63,9 @@ export class DesktopApp {
     const settings = join(dataDir, 'settings.json');
     if (!existsSync(settings)) writeFileSync(settings, JSON.stringify({ updateCheck: false }));
 
-    const child = spawn(EXE, { env: { ...process.env, LOCALAPPDATA: localAppData, MACHINE_REVIEW_E2E_PORT: String(debugPort) }, stdio: 'ignore' });
+    const child = spawn(EXE, { env: { ...process.env, LOCALAPPDATA: localAppData, MACHINE_REVIEW_E2E_PORT: String(debugPort) }, stdio: ['ignore', 'pipe', 'pipe'] });
+    let output = '';
+    for (const stream of [child.stdout, child.stderr]) stream.on('data', (d: Buffer) => (output += d.toString()));
     try {
       const url = `http://127.0.0.1:${debugPort}`;
       await expect
@@ -67,8 +77,10 @@ export class DesktopApp {
       const browser = await chromium.connectOverCDP(url);
       const find = () => browser.contexts()[0]?.pages().find((p) => p.url().includes('wails.localhost'));
       await expect.poll(() => !!find(), { message: 'アプリの画面が開くこと', timeout: 30_000 }).toBe(true);
-      const app = new DesktopApp(find()!, browser, child, mcpPort);
+      const app = new DesktopApp(find()!, browser, child, mcpPort, () => output);
       await expect(app.page.getByTestId('save-status')).toBeVisible({ timeout: 60_000 });
+      // 画面が出た直後は、まだキー操作を受け付けない。続けて始まる MCP の応答があれば、キー操作も使える（App.tsx）
+      await expect(() => app.call('get_project')).toPass({ timeout: 60_000 });
       return app;
     } catch (e) {
       await killTree(child);
@@ -78,7 +90,10 @@ export class DesktopApp {
 
   /** Windows のファイル選択画面に path を入力して決定する。 */
   async chooseFile(path: string) {
-    await test.step('ファイル選択画面の操作', () => run(WINCTL, ['dialog', String(this.process.pid), path]));
+    await test.step('ファイル選択画面の操作', async () => {
+      const { stdout } = await run(WINCTL, ['dialog', String(this.process.pid), path]);
+      console.log(stdout.trimEnd());
+    });
   }
 
   /** ウィンドウの × ボタンと同じ操作で閉じる。未保存なら、アプリは確認を出して開いたままになる。 */
@@ -153,6 +168,7 @@ export const test = base.extend<Fixtures>({
       return app;
     });
     if (info.status !== info.expectedStatus) {
+      for (const app of apps) if (app.running) await app.report();
       // ファイル選択画面はページの画像に写らないため、画面全体も残す
       const path = info.outputPath('screen.png');
       await captureScreen(path).then(() => info.attach('screen', { path }), (e: unknown) => console.warn(String(e)));

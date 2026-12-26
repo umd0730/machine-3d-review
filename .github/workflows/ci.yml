@@ -192,6 +192,8 @@ jobs:
       - name: Windows 版 E2E
         run: |
           tar -xzf desktop-e2e.tgz
+          # 最初のファイル選択画面は開くまで数十秒かかるため、アプリの起動と並行して一度開いておく
+          Start-Process -NoNewWindow bin/winctl.exe warm
           cd frontend
           node node_modules/@playwright/test/cli.js test --config playwright.desktop.config.ts --fully-parallel --shard=${{ matrix.shard }}/${{ strategy.job-total }}
       - name: 失敗時の画面を保存
