@@ -12,6 +12,7 @@ import {
   History20Regular,
   Keyboard20Regular,
   MoreHorizontal20Regular,
+  QuestionCircle20Regular,
   Rename20Regular,
   Save20Regular,
   Search20Regular,
@@ -20,7 +21,6 @@ import {
   SlideMultiple20Regular,
   Sparkle20Regular,
   SquareMultiple20Regular,
-  VideoClip20Regular,
   WeatherMoon20Regular,
   WeatherSunny20Regular,
 } from '@fluentui/react-icons';
@@ -29,7 +29,6 @@ import { importModels, newProject, openProject, redo, save, undo } from '../app/
 import { setProjectName } from '../app/operations';
 import { useCheck, useCheckSummary } from '../app/reviewCheck';
 import { backend } from '../backend';
-import { isManualStage } from '../manual/stageMode';
 import { useAi } from '../store/aiStore';
 import { isDirty, useDocument } from '../store/documentStore';
 import { useManual } from '../store/manualStore';
@@ -84,11 +83,9 @@ function FileMenu({ onRename }: { onRename: () => void }) {
             <span data-testid="project-name" className="block max-w-[190px] truncate text-[13px] font-semibold text-text max-[1299px]:max-w-[120px]">
               {name}
             </span>
-            {isManualStage ? null : (
-              <span data-testid="save-status" title={state.title} aria-live="polite" className={`block whitespace-nowrap text-[12px] ${state.tone}`}>
-                {state.text}
-              </span>
-            )}
+            <span data-testid="save-status" title={state.title} aria-live="polite" className={`block whitespace-nowrap text-[12px] ${state.tone}`}>
+              {state.text}
+            </span>
           </span>
           <ChevronDown16Regular className="shrink-0 text-text-2" />
         </button>
@@ -269,9 +266,6 @@ function MoreMenu() {
           <MenuItem data-testid="settings" icon={<Settings20Regular />} onClick={() => ui.setSettingsOpen(true)}>
             設定
           </MenuItem>
-          <MenuItem data-testid="open-manuals" icon={<VideoClip20Regular />} onClick={() => useManual.getState().playManual('view-3d', { autoSelected: false })}>
-            動画マニュアル
-          </MenuItem>
           <MenuItem data-testid="help" icon={<Keyboard20Regular />} onClick={() => ui.setHelpOpen(true)}>
             操作とショートカット
           </MenuItem>
@@ -346,6 +340,9 @@ export function Header() {
           }}
         >
           {narrow ? null : '見せる'}
+        </Btn>
+        <Btn kind="quiet" testId="open-manuals" aria-label="使い方" title="使い方：操作を動画で見ます" icon={<QuestionCircle20Regular />} onClick={() => useManual.getState().show(null)}>
+          {narrow ? null : '使い方'}
         </Btn>
         <MoreMenu />
       </div>

@@ -84,7 +84,6 @@ export function PointList({ robot, chosen, onChoose, onAdd }: { robot: Robot; ch
   const actions = useActions();
   const forAction = useUi((s) => !!s.selectedActionId);
   return (
-    <div data-manual="robot-pick-place">
     <Sec title={forAction ? '動かす先' : '登録した位置'} aside={points.length ? <span className="num text-[12px] text-text-3">登録した位置 {points.length}</span> : undefined} testId="robot-points">
       <div role={forAction ? 'radiogroup' : undefined} aria-label="登録した位置" className="flex flex-col gap-1.5">
         {points.map((p) => {
@@ -142,7 +141,6 @@ export function PointList({ robot, chosen, onChoose, onAdd }: { robot: Robot; ch
         {robot.locked ? <p className="text-[12px] text-warn">ロボットがロック中のため、位置は変えられません。</p> : null}
       </div>
     </Sec>
-    </div>
   );
 }
 
@@ -165,14 +163,12 @@ export function PickPlacePanel() {
   const close = () => useUi.getState().setPickPlaceOpen(false);
   return (
     <Dock side="right" width={right} label="ロボットで取って置く" testId="right-panel">
-      <div data-manual="robot-pick-place" className="flex min-h-0 flex-1 flex-col">
       <PanelHead title="ロボットで取って置く" sub="取る・置く・戻る工程をまとめて作ります">
         <IconBtn label="閉じる" onClick={close}>
           <Dismiss20Regular />
         </IconBtn>
       </PanelHead>
       {robot ? <PickPlace key={robot.id} robot={robot} robots={robots} onRobot={setChosen} /> : <p className="px-4 py-3 text-[13px] text-text-2">ロボットがありません。「モデル作成」でロボットを追加してください。</p>}
-      </div>
     </Dock>
   );
 }
@@ -253,7 +249,7 @@ export function PointMotionSection({ action, distance, problem }: { action: Acti
   const robot = useDocument((s) => s.doc.nodes.find((n) => n.id === action.nodeId));
   const set = (label: string, fn: (a: Action) => void, key?: string) => updateAction(action.id, label, fn, key ? `${key}:${action.id}` : undefined);
   return (
-    <div data-manual="robot-pick-place">
+    <>
       {robot && isRobot(robot) ? <PointList robot={robot} chosen={action.pointId} onChoose={(id) => id !== action.pointId && set('動かす先を変更', (a) => void (a.pointId = id))} onAdd={() => addPointForAction(action)} /> : null}
       <Sec testId="point-motion" className="flex flex-col gap-2.5">
         <Field label="動き方">
@@ -277,6 +273,6 @@ export function PointMotionSection({ action, distance, problem }: { action: Acti
         <p className="num text-[12px] text-text-3">手先の移動量 {distance === null ? '—' : `${distance.toFixed(0)} mm`}</p>
         {problem ? <Note>{problem}</Note> : null}
       </Sec>
-    </div>
+    </>
   );
 }

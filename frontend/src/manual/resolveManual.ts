@@ -1,154 +1,86 @@
-// 右クリックした場所・部品・現在の作業段・ツールから、再生するマニュアルを自動選択する。
+// 右クリックした場所から、その場所の使い方が分かるマニュアルを選ぶ。
 import { isCad } from '../domain/cadTransfer';
 import { isRobot } from '../domain/linkage';
 import type { SceneNode } from '../domain/types';
+import type { ManualTopic } from '../store/manualStore';
 import type { Mode, ModelPanel, Tool } from '../store/uiStore';
-import type { ManualId } from './types';
 
-let lastRightDownNodeId: string | null = null;
-
+let rightDownNode: string | null = null;
+/** 3D で右ボタンを押した部品を覚えておく。 */
 export function setLastRightDownNode(nodeId: string | null) {
-  lastRightDownNodeId = nodeId;
+  rightDownNode = nodeId;
 }
-
 export function consumeLastRightDownNode(): string | null {
-  const id = lastRightDownNodeId;
-  lastRightDownNodeId = null;
+  const id = rightDownNode;
+  rightDownNode = null;
   return id;
 }
 
+/** 文字を入力する欄か。貼り付けなどの標準のメニューを残す。 */
 export function isEditableContextTarget(target: EventTarget | null): boolean {
-  if (!(target instanceof Element)) return false;
   if (target instanceof HTMLTextAreaElement) return true;
-  if (target instanceof HTMLElement && target.isContentEditable) return true;
-  if (target instanceof HTMLInputElement) {
-    const nonText = new Set(['range', 'checkbox', 'radio', 'button', 'submit', 'reset', 'color', 'file']);
-    return !nonText.has(target.type.toLowerCase());
-  }
-  return false;
+  if (target instanceof HTMLInputElement) return !['range', 'checkbox', 'radio', 'button', 'submit', 'reset', 'color', 'file'].includes(target.type);
+  return target instanceof HTMLElement && target.isContentEditable;
 }
 
-export function resolveManualForTreeNode(node: SceneNode): ManualId {
-  if (isRobot(node)) return 'robot-pick-place';
-  if (isCad(node)) return 'cad-transfer';
-  return 'tree-and-lock';
-}
+const PLACE: ManualTopic = { id: 'basics' };
+const VIEW: ManualTopic = { id: 'basics', step: 3 };
+const MOTION: ManualTopic = { id: 'basics', step: 4 };
+const CYCLE: ManualTopic = { id: 'basics', step: 5 };
 
-export interface ManualContextInfo {
+export const topicOfNode = (node: SceneNode): ManualTopic => ({ id: isRobot(node) ? 'robot' : isCad(node) ? 'cad' : 'organize' });
+
+/** 画面の部品の data-testid と、マニュアルの対応。内側から外側へ順に調べる。 */
+const PLACES: [RegExp, ManualTopic][] = [
+  [/^(contacts$|contact-|tool-mate$|snap-toggle$)/, { id: 'attach' }],
+  [/^(view-menu|fit-all)$/, VIEW],
+  [/^(carry-section|action-start|add-return)$/, { id: 'push' }],
+  [/^(robot-points|point-|open-pick-place|pp-|add-step-pick)/, { id: 'robot' }],
+  [/^(import-cad|import|empty-import|open-cad|close-cad|cad-)/, { id: 'cad' }],
+  [/^(ai-|hit-ai$|empty-ai-)/, { id: 'ai' }],
+  [/^(proposal-|branch-|compare|mode-compare$)/, { id: 'compare' }],
+  [/^(cycle-judge|action-speed)$/, CYCLE],
+  [/^(mode-motion|timeline|step-|make-motion|play$|playbar$)/, MOTION],
+  [/^(mode-review|review-|hit-|pin-|comment-tool)/, { id: 'review' }],
+  [/^(save|save-status|file-menu|presentation)/, { id: 'save' }],
+  [/^(mode-model|tool-|add-|palette$)/, PLACE],
+];
+
+export interface ManualContext {
   mode: Mode;
   tool: Tool;
   aiOpen: boolean;
   modelPanel: ModelPanel;
   pickPlaceOpen: boolean;
   teachPointId: string | null;
-  selectionNodes: SceneNode[];
-  rightClickedNode?: SceneNode | null;
+  selected: SceneNode[];
+  /** 3D で右クリックした部品 */
+  node: SceneNode | null;
 }
 
-const VALID_IDS = new Set<ManualId>([
-  'view-3d',
-  'add-and-move',
-  'close-gap',
-  'tree-and-lock',
-  'cad-transfer',
-  'motion-cycle',
-  'carry-work',
-  'robot-pick-place',
-  'review-and-pin',
-  'ai-assist',
-  'proposal-compare',
-]);
-
-const TESTID_MAP: Record<string, ManualId> = {
-  contacts: 'close-gap',
-  'tool-mate': 'close-gap',
-  'snap-toggle': 'close-gap',
-  'tool-select': 'add-and-move',
-  'tool-move': 'add-and-move',
-  'tool-rotate': 'add-and-move',
-  'tool-resize': 'add-and-move',
-  'add-palette': 'add-and-move',
-  palette: 'add-and-move',
-  'view-menu': 'view-3d',
-  'fit-all': 'view-3d',
-  'carry-section': 'carry-work',
-  'robot-points': 'robot-pick-place',
-  'point-motion': 'robot-pick-place',
-  'add-step-pick': 'robot-pick-place',
-  'import-cad': 'cad-transfer',
-  'open-cad': 'cad-transfer',
-  'cad-panel': 'cad-transfer',
-  import: 'cad-transfer',
-  'empty-import': 'cad-transfer',
-  'ai-open': 'ai-assist',
-  'ai-step-1': 'ai-assist',
-  'ai-plan': 'ai-assist',
-  'hit-ai': 'ai-assist',
-  'empty-ai-new': 'ai-assist',
-  'empty-ai-mcp': 'ai-assist',
-  'proposal-menu': 'proposal-compare',
-  'proposal-menu-body': 'proposal-compare',
-  'mode-compare': 'proposal-compare',
-  'mode-model': 'add-and-move',
-  'mode-motion': 'motion-cycle',
-  timeline: 'motion-cycle',
-  play: 'motion-cycle',
-  'mode-review': 'review-and-pin',
-  'review-list': 'review-and-pin',
-  'comment-tool': 'review-and-pin',
-};
-
-function findAttrManual(el: Element): ManualId | null {
-  let cur: Element | null = el;
-  while (cur) {
-    const manual = cur.getAttribute('data-manual');
-    if (manual && VALID_IDS.has(manual as ManualId)) return manual as ManualId;
-    const tid = cur.getAttribute('data-testid');
-    if (tid) {
-      if (tid in TESTID_MAP) return TESTID_MAP[tid];
-      if (tid.startsWith('contact-')) return 'close-gap';
-      if (tid.startsWith('ai-')) return 'ai-assist';
-      if (tid.startsWith('cad-')) return 'cad-transfer';
-      if (tid.startsWith('proposal-')) return 'proposal-compare';
-      if (tid.startsWith('hit-') || tid.startsWith('pin-')) return 'review-and-pin';
-      if (tid.startsWith('step-') || tid.startsWith('bar-')) return 'motion-cycle';
-    }
-    cur = cur.parentElement;
-  }
-  return null;
-}
-
-export function resolveManualFromContext(target: EventTarget | null, ctx: ManualContextInfo): ManualId | null {
+/** 入力欄では null を返し、標準のメニューに任せる。 */
+export function resolveManual(target: EventTarget | null, ctx: ManualContext): ManualTopic | null {
   if (isEditableContextTarget(target)) return null;
-
-  if (target instanceof Element) {
-    const explicit = findAttrManual(target);
-    if (explicit) return explicit;
-
-    const inViewport = !!target.closest('[data-testid="viewport"]');
-    if (inViewport) {
-      if (ctx.tool === 'mate') return 'close-gap';
-      if (ctx.tool === 'comment') return 'review-and-pin';
-      if (ctx.teachPointId) return 'robot-pick-place';
-      const node = ctx.rightClickedNode;
-      if (node) {
-        if (isRobot(node)) return 'robot-pick-place';
-        if (isCad(node)) return 'cad-transfer';
-        if (ctx.mode === 'motion') return 'motion-cycle';
-        if (ctx.mode === 'review') return 'review-and-pin';
-        return 'add-and-move';
-      }
-      return 'view-3d';
-    }
+  const el = target instanceof Element ? target : null;
+  for (let e = el; e; e = e.parentElement) {
+    const id = e.getAttribute('data-testid');
+    const hit = id && PLACES.find(([re]) => re.test(id));
+    if (hit) return hit[1];
   }
-
-  if (ctx.aiOpen) return 'ai-assist';
-  if (ctx.mode === 'compare') return 'proposal-compare';
-  if (ctx.mode === 'review') return 'review-and-pin';
-  if (ctx.mode === 'motion') {
-    if (ctx.pickPlaceOpen || ctx.teachPointId || ctx.selectionNodes.some(isRobot)) return 'robot-pick-place';
-    return 'motion-cycle';
+  const robot = !!ctx.teachPointId || ctx.pickPlaceOpen;
+  if (el?.closest('[data-testid="viewport"]')) {
+    if (ctx.tool === 'mate') return { id: 'attach' };
+    if (ctx.tool === 'comment') return { id: 'review' };
+    if (robot || (ctx.node && isRobot(ctx.node))) return { id: 'robot' };
+    if (!ctx.node) return VIEW;
+    if (isCad(ctx.node)) return { id: 'cad' };
+    return ctx.mode === 'motion' ? MOTION : ctx.mode === 'review' ? { id: 'review' } : PLACE;
   }
-  if (ctx.modelPanel === 'cad') return 'cad-transfer';
-  return 'add-and-move';
+  if (ctx.aiOpen) return { id: 'ai' };
+  if (ctx.mode === 'compare') return { id: 'compare' };
+  if (ctx.mode === 'review') return { id: 'review' };
+  if (ctx.mode === 'motion') return robot || ctx.selected.some(isRobot) ? { id: 'robot' } : MOTION;
+  if (ctx.modelPanel === 'cad') return { id: 'cad' };
+  const [one] = ctx.selected;
+  return one && el?.closest('[data-testid="left-panel"]') ? topicOfNode(one) : PLACE;
 }

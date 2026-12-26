@@ -54,7 +54,7 @@ go vet ./internal/... && go test ./internal/...
 | `frontend/src/mcp/` | MCP ツールの定義・処理、AIクライアントごとの接続設定生成、直接操作の指示文生成 |
 | `frontend/src/viewport/` | 3D表示（React Three Fiber）、ギズモ、面合わせと密着の表示、動作とロボット位置のガイド、コメントピン、撮影、配置計算、案を並べる描画 |
 | `frontend/src/ui/`, `frontend/src/app/` | 画面部品と操作コマンド・レビューと比較の干渉確認・自動保存・自動復旧タイマー |
-| `frontend/src/manual/` | 動画マニュアルの隔離ステージ通信、カメラ・カーソル演出、右クリック自動選択、シナリオ定義 |
+| `frontend/src/manual/` | 使い方の動画マニュアル。内容（`manuals.ts`）、始まりの装置（`starts.ts`）、再生（`player.ts`）、再生画面への操作（`StageBridge.tsx`）、右クリックした場所からの選択（`resolveManual.ts`） |
 | `frontend/src/importers/` | CAD取込。STEP は `step/` で複数の Web Worker に分けて読む。ほかの形式は、1MB以上なら Web Worker、小さければその場で読む |
 | `frontend/occt/` | STEP 読込部品（WebAssembly）のビルド済みファイルと、作り直すためのソース・手順 |
 | `frontend/src/backend/` | デスクトップ版／ブラウザ版のバックエンド抽象化 |
@@ -93,7 +93,7 @@ assets/<sha256先頭16桁>.<拡張子>    取り込んだCADファイル（内�
 
 | パス | 内容 |
 | --- | --- |
-| `settings.json` | テーマ・自動保存の間隔（`autoSaveMinutes`、分。`0` はしない）・新しいバージョンを知らせるか（`updateCheck`）と知らせないバージョン（`skippedVersion`）・作成者名・最近の色・設定画面で選んだAIの種類・取込で前回選んだ上方向（ファイルの種類ごと）（破損時は `settings.json.broken` に退避） |
+| `settings.json` | テーマ・自動保存の間隔（`autoSaveMinutes`、分。`0` はしない）・新しいバージョンを知らせるか（`updateCheck`）と知らせないバージョン（`skippedVersion`）・作成者名・最近の色・設定画面で選んだAIの種類・取込で前回選んだ上方向（ファイルの種類ごと）・起動時の基本マニュアルの案内を出したか（`manualIntro`）（破損時は `settings.json.broken` に退避） |
 | `mcp.json` | MCP サーバーの有効/無効・ポート番号・256bitトークン（破損時は停止・再生成） |
 | `recovery.json` | 未保存の変更がある間、20秒ごとに保存される復旧データ |
 | `workspaces/<ID>/` | 作業中の取込CADファイル |
@@ -112,6 +112,7 @@ assets/<sha256先頭16桁>.<拡張子>    取り込んだCADファイル（内�
 
 - **AIによるモデル生成・更新**：`frontend/src/ai/result.ts` の `buildAiPlan` が、AIの変更データ（`machine-review-ai-result` 形式）を検査して文書へ反映します。API 等で直接つなぐ場合も同じ形式を利用できます。指示文を変えるときは `frontend/src/ai/prompt.ts` を直します。直接操作（MCP）の指示文は `frontend/src/mcp/prompt.ts` で作り、依頼の内容の部分は共通です。ツールの名前や使い方を変えたときは、こちらも見直してください。
 - **MCP ツールの追加**：`frontend/src/mcp/tools/` に名前・説明・入力スキーマ・処理を1件追加すると、起動時に Go 側へ自動登録されます（Go 側の変更は不要）。文書を変更するツールは `editTool` で作ると、`revision` 照合・履歴登録・画面通知が共通で付きます。
+- **動画マニュアルの追加・変更**：`frontend/src/manual/manuals.ts` に、手順の題名・文・操作（押す・入力する・再生するなど）を書きます。動画は録画せず、同じアプリを iframe（`?manualStage=1`）で開いて実際に操作するため、画面を変えても撮り直しは要りません。ボタンの `data-testid` や表示名を変えたときは、対応する操作も直してください。止まる手順があると `npm run e2e -- manual.spec.ts` が失敗します。再生画面での保存・コピー・設定変更は `frontend/src/backend/stageBackend.ts` が受け、利用者のデータには触れません。
 - **接続する AI クライアントの追加**：`frontend/src/mcp/clients.ts` の一覧に追加します。
 - **干渉確認**：計算は `frontend/src/domain/interference.ts`、形状の取り出しと時間の上限は `frontend/src/viewport/interferenceCheck.ts` にあり、レビュー・案の比較・MCP ツールが同じ計算を使います。結果は文書に保存せず、形・配置・表示・動きが変わると調べ直します（`frontend/src/app/checkKey.ts`）。
 - **PLC 連携**：シナリオは `frontend/src/domain/schedule.ts` の `computeSchedule` が開始条件から絶対時刻を求める純関数です。開始条件に PLC 信号を追加する場合はここを拡張します。

@@ -9,6 +9,7 @@ import {
   FolderOpen20Regular,
   Keyboard20Regular,
   Play20Regular,
+  QuestionCircle20Regular,
   Save20Regular,
   SquareMultiple20Regular,
   Search20Regular,
@@ -16,7 +17,6 @@ import {
   Shapes20Regular,
   SlidePlay20Regular,
   Sparkle20Regular,
-  VideoClip20Regular,
   WeatherMoon20Regular,
   WeatherSunny20Regular,
   ZoomFit20Regular,
@@ -27,7 +27,7 @@ import { openProposal } from '../app/proposalCommands';
 import { cadSources } from '../domain/cadTransfer';
 import { ADD_GROUPS, KIND_INFO } from '../domain/factory';
 import { proposalLabel } from '../domain/proposals';
-import { MANUAL_SCENARIOS } from '../manual/scenarios';
+import { MANUALS } from '../manual/manuals';
 import { compareView } from '../viewport/CompareCanvas';
 import { useAi } from '../store/aiStore';
 import { useDocument } from '../store/documentStore';
@@ -134,14 +134,13 @@ function CommandPaletteDialog() {
       { id: 'import', group: 'ファイル・表示', label: 'CADを取り込む（STEP・GLB・STL・OBJ）', shortcut: 'Ctrl+I', icon: <ArrowImport20Regular />, run: () => importModels() },
       { id: 'settings', group: 'ファイル・表示', label: '設定（明るさ・自動保存・自分の名前・外部AIとの接続）', icon: <Settings20Regular />, run: () => ui.setSettingsOpen(true) },
       { id: 'help', group: 'ファイル・表示', label: '操作とショートカット', icon: <Keyboard20Regular />, run: () => ui.setHelpOpen(true) },
-      { id: 'manuals', group: 'マニュアル', label: '動画マニュアルを開く', icon: <VideoClip20Regular />, run: () => useManual.getState().playManual('view-3d', { autoSelected: false }) },
-      ...MANUAL_SCENARIOS.map((m) => ({
+      { id: 'manuals', group: '使い方', label: 'マニュアル一覧', icon: <QuestionCircle20Regular />, run: () => useManual.getState().show(null) },
+      ...MANUALS.map((m) => ({
         id: `manual-${m.id}`,
-        group: 'マニュアル',
-        label: `マニュアル：${m.title}`,
-        hint: m.keywords.slice(0, 3).join('・'),
-        icon: <VideoClip20Regular />,
-        run: () => useManual.getState().playManual(m.id, { autoSelected: false }),
+        group: '使い方',
+        label: m.title,
+        icon: <QuestionCircle20Regular />,
+        run: () => useManual.getState().show({ id: m.id }),
       })),
       { id: 'save', group: 'ファイル・表示', label: '保存', shortcut: 'Ctrl+S', icon: <Save20Regular />, run: () => save(false) },
       { id: 'open', group: 'ファイル・表示', label: 'ファイルを開く…', shortcut: 'Ctrl+O', icon: <FolderOpen20Regular />, run: () => openProject() },

@@ -41,6 +41,7 @@ import { HelpDialog } from './ui/HelpDialog';
 import { LeftPanel } from './ui/LeftPanel';
 import { ManualContextMenu } from './ui/ManualContextMenu';
 import { ManualDialog } from './ui/ManualDialog';
+import { ManualIntro } from './ui/ManualIntro';
 import { PlayBar, PresentationBar } from './ui/PlayBar';
 import { PropertiesPanel } from './ui/PropertiesPanel';
 import { ReviewPanel } from './ui/ReviewPanel';
@@ -61,7 +62,7 @@ function useShortcuts() {
   useEffect(() => {
     if (isManualStage) return;
     const onKey = (e: KeyboardEvent) => {
-      if (useUi.getState().settingsOpen || useUi.getState().helpOpen || useManual.getState().open) return;
+      if (useUi.getState().settingsOpen || useUi.getState().helpOpen || useManual.getState().open || useManual.getState().introOpen) return;
       const ctrl = e.ctrlKey || e.metaKey;
       const k = e.key.toLowerCase();
       const ui = useUi.getState();
@@ -238,7 +239,7 @@ export default function App() {
   }, [theme]);
   useEffect(() => {
     if (isManualStage) return;
-    startup();
+    void startup().then(() => useManual.getState().offerIntro());
     void checkForUpdate();
     const stop = startRecoveryTimer();
     const stopAutoSave = startAutoSave(() => void save(false));
@@ -271,6 +272,7 @@ export default function App() {
           <CommandPalette />
           <ManualDialog />
           <ManualContextMenu />
+          <ManualIntro />
           <NotifyHost />
           <ConfirmHost />
         </>

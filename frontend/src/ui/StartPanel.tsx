@@ -1,8 +1,10 @@
 // 部品のない新しい装置の画面：部品を置く・CADを取り込む・AIに作らせる・サンプルやファイルを開く。
-import { ArrowImport20Regular, ChevronRight16Regular, FolderOpen20Regular, History20Regular, PlugConnected20Regular, SlideMultiple20Regular, Sparkle20Regular } from '@fluentui/react-icons';
+import { ArrowImport20Regular, ChevronRight16Regular, FolderOpen20Regular, History20Regular, PlugConnected20Regular, QuestionCircle20Regular, SlideMultiple20Regular, Sparkle20Regular } from '@fluentui/react-icons';
 import type { ReactNode } from 'react';
 import { importModels, newProject, openProject } from '../app/commands';
+import { manualOf } from '../manual/manuals';
 import { useAi, type AiMethod } from '../store/aiStore';
+import { useManual } from '../store/manualStore';
 import { useDock } from '../viewport/dock';
 import { AddPalette } from './AddPalette';
 import { fileName, useRecent } from './Header';
@@ -48,6 +50,7 @@ export function StartPanel() {
         <Way testId="empty-ai-new" icon={<Sparkle20Regular />} title="AIの回答から作る" note="Copilotなど向け。返ってきた回答を取り込みます" onClick={() => startWithAi('paste')} />
         <Way testId="empty-ai-mcp" icon={<PlugConnected20Regular />} title="AIに直接作らせる（MCP）" note="Claude Code・Codexなど向け。AIがこの画面に作ります" onClick={() => startWithAi('mcp')} />
         <Way testId="empty-sample" icon={<SlideMultiple20Regular />} title="サンプル装置を開く" note="押出し搬送ユニット。操作を試せます" onClick={() => newProject(true)} />
+        <Way testId="empty-manual" icon={<QuestionCircle20Regular />} title="基本マニュアルを見る" note={manualOf('basics').title} onClick={() => useManual.getState().show({ id: 'basics' })} />
         <div className="mt-1.5 flex items-center">
           <h3 className="flex-1 text-[13px] font-semibold text-text">最近使ったファイル</h3>
           <Btn small icon={<FolderOpen20Regular />} onClick={() => openProject()}>

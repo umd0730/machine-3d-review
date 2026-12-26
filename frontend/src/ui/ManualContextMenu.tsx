@@ -1,11 +1,10 @@
-// アプリ全体の右クリックメニュー（「マニュアルを再生」＋選択場所からの自動選択）。
+// 右クリックした場所の使い方を開くメニュー。
 // 3D ビューの右ドラッグ（平行移動）や、入力欄の標準コピー＆ペーストとは競合させない。
 import { Menu, MenuItem, MenuList, MenuPopover, type PositioningVirtualElement } from '@fluentui/react-components';
-import { SlideMultiple20Regular, VideoClip20Regular } from '@fluentui/react-icons';
+import { QuestionCircle20Regular, TextBulletListLtr20Regular } from '@fluentui/react-icons';
 import { useEffect, useMemo, useRef } from 'react';
-import { consumeLastRightDownNode, resolveManualFromContext } from '../manual/resolveManual';
-import { MANUAL_BY_ID } from '../manual/scenarios';
-import { isManualStage } from '../manual/stageMode';
+import { manualOf } from '../manual/manuals';
+import { consumeLastRightDownNode, resolveManual } from '../manual/resolveManual';
 import { useDocument } from '../store/documentStore';
 import { useManual } from '../store/manualStore';
 import { useUi } from '../store/uiStore';
@@ -25,33 +24,29 @@ export function ManualContextMenu() {
   const downRef = useRef<RightDownState | null>(null);
 
   useEffect(() => {
-    if (isManualStage) return;
-
     const openForTarget = (target: EventTarget | null, clientX: number, clientY: number, inViewport: boolean) => {
       const ui = useUi.getState();
       const nodes = useDocument.getState().doc.nodes;
       const rightNodeId = consumeLastRightDownNode();
-      const rightClickedNode = inViewport && rightNodeId ? (nodes.find((n) => n.id === rightNodeId) ?? null) : null;
-      const selectionNodes = nodes.filter((n) => ui.selection.includes(n.id));
-      const manualId = resolveManualFromContext(target, {
+      const topic = resolveManual(target, {
         mode: ui.mode,
         tool: ui.tool,
         aiOpen: ui.aiOpen,
         modelPanel: ui.modelPanel,
         pickPlaceOpen: ui.pickPlaceOpen,
         teachPointId: ui.teachPointId,
-        selectionNodes,
-        rightClickedNode,
+        selected: nodes.filter((n) => ui.selection.includes(n.id)),
+        node: inViewport ? (nodes.find((n) => n.id === rightNodeId) ?? null) : null,
       });
-      if (!manualId) return false; // テキスト入力欄などは標準メニューに任せる
-      useManual.getState().openContextMenu(clientX, clientY, manualId);
+      if (!topic) return false; // テキスト入力欄などは標準メニューに任せる
+      useManual.getState().setContextMenu({ x: clientX, y: clientY, topic });
       return true;
     };
 
     const onPointerDown = (e: PointerEvent) => {
       if (e.button !== 2) return;
       const el = e.target instanceof Element ? e.target : null;
-      const inDialog = !!el?.closest('[data-testid="manual-dialog"]');
+      const inDialog = !!el?.closest('[data-manual-ui]');
       const inViewport = !inDialog && !!el?.closest('[data-testid="viewport"]');
       downRef.current = { x: e.clientX, y: e.clientY, maxMoved: 0, inViewport, target: e.target };
     };
@@ -87,7 +82,7 @@ export function ManualContextMenu() {
       const target = e.target;
       // 部品ツリー等の独自右クリックメニューは e.stopPropagation() でここへ届かせない。
       // OrbitControls が canvas で e.preventDefault() を呼ぶため、defaultPrevented は見ない。
-      if (target instanceof Element && target.closest('[data-testid="manual-dialog"]')) {
+      if (target instanceof Element && target.closest('[data-manual-ui]')) {
         e.preventDefault();
         consumeLastRightDownNode();
         return;
@@ -124,28 +119,18 @@ export function ManualContextMenu() {
     };
   }, [menu]);
 
-  if (isManualStage) return null;
-  const scenario = menu ? MANUAL_BY_ID[menu.manualId] : null;
+  const manual = menu ? manualOf(menu.topic.id) : null;
 
   return (
-    <Menu open={!!menu} onOpenChange={(_, d) => !d.open && useManual.getState().closeContextMenu()} positioning={{ target }}>
+    <Menu open={!!menu} onOpenChange={(_, d) => !d.open && useManual.getState().setContextMenu(null)} positioning={{ target }}>
       <MenuPopover>
-        {scenario && menu ? (
+        {manual && menu ? (
           <MenuList>
-            <MenuItem
-              data-testid="context-play-manual"
-              icon={<VideoClip20Regular />}
-              secondaryContent={`${scenario.title}（自動選択）`}
-              onClick={() => useManual.getState().playManual(menu.manualId, { autoSelected: true })}
-            >
-              マニュアルを再生
+            <MenuItem data-testid="context-play-manual" icon={<QuestionCircle20Regular />} onClick={() => useManual.getState().show(menu.topic)}>
+              使い方：{menu.topic.step === undefined ? manual.title : manual.steps[menu.topic.step].title}
             </MenuItem>
-            <MenuItem
-              data-testid="context-all-manuals"
-              icon={<SlideMultiple20Regular />}
-              onClick={() => useManual.getState().playManual(menu.manualId, { autoSelected: false })}
-            >
-              すべてのマニュアルを見る…
+            <MenuItem data-testid="context-all-manuals" icon={<TextBulletListLtr20Regular />} onClick={() => useManual.getState().show(null)}>
+              マニュアル一覧
             </MenuItem>
           </MenuList>
         ) : (

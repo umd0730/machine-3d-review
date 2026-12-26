@@ -256,7 +256,6 @@ function Toolbar() {
           <button
             type="button"
             data-testid={`tool-${t.tool}`}
-            data-manual={t.tool === 'mate' ? 'close-gap' : 'add-and-move'}
             aria-pressed={tool === t.tool}
             aria-label={t.label}
             onMouseDown={(e) => e.preventDefault()}
@@ -304,7 +303,7 @@ const VIEWS: [ViewName, string][] = [
 export function ViewButtons({ right, bottom, onView, onFit }: { right: number; bottom: number; onView: (v: ViewName) => void; onFit: () => void }) {
   const grid = useUi((s) => s.showFloorGrid);
   return (
-    <div role="group" aria-label="視点" data-manual="view-3d" className="fixed z-10 flex rounded-xl border border-line-2 bg-panel-solid p-1 shadow-(--shadow)" style={{ right: right + 12, bottom: bottom + 12 }}>
+    <div role="group" aria-label="視点" className="fixed z-10 flex rounded-xl border border-line-2 bg-panel-solid p-1 shadow-(--shadow)" style={{ right: right + 12, bottom: bottom + 12 }}>
       <Menu positioning={{ position: 'above', align: 'end', offset: 8 }} checkedValues={{ grid: grid ? ['on'] : [] }} onCheckedValueChange={(_, d) => useUi.getState().setShowFloorGrid(d.checkedItems.includes('on'))}>
         <MenuTrigger disableButtonEnhancement>
           <button type="button" data-testid="view-menu" aria-label="向きを変える" title="向きを変える" className="focus-ring tactile grid h-8 w-8 place-items-center rounded-lg text-text-2 hover:bg-panel-3 hover:text-text">

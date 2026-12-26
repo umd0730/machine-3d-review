@@ -1,177 +1,68 @@
-// 動画マニュアルの型定義。再生ステージ（隔離iframe）と演出オーバーレイが同じ座標系（1280×720）で連携する。
-import type { prepareAiResult, applyAiResult } from '../app/aiCommands';
-import type { addAction, addNode, addReview, groupSelection, moveNodes, updateAction, updateNode } from '../app/commands';
-import type { transferToCad } from '../app/operations';
-import type { createBranch } from '../app/proposalCommands';
-import type { showHit, useCheck } from '../app/reviewCheck';
-import type { createPickPlace } from '../app/robotCommands';
+// 動画マニュアルの型。手順は「どこに何をするか」だけを書き、カーソルの動きと待ち時間は player.ts が決める。
 import type { CameraView, ProjectDoc } from '../domain/types';
-import type { useAssets } from '../importers/assetStore';
-import type { useAi } from '../store/aiStore';
-import type { useCadTransfer } from '../store/cadTransferStore';
-import type { useCompare } from '../store/compareStore';
-import type { useDocument } from '../store/documentStore';
-import type { ThemeName, useUi } from '../store/uiStore';
-import type { selectStep } from '../ui/ActionTable';
-import type { closeGap, refreshContacts, useContacts } from '../viewport/assembly';
-import type { cameraApi } from '../viewport/controllers';
+import type { Mode } from '../store/uiStore';
 
-export const STAGE_W = 1280;
-export const STAGE_H = 720;
+/** 再生画面（iframe）の寸法。普段の画面と同じ文字の大きさで見せるため、広い画面では等倍で映す。 */
+export const STAGE_W = 1120;
+export const STAGE_H = 630;
 
-export type ManualId =
-  | 'view-3d'
-  | 'add-and-move'
-  | 'close-gap'
-  | 'tree-and-lock'
-  | 'cad-transfer'
-  | 'motion-cycle'
-  | 'carry-work'
-  | 'robot-pick-place'
-  | 'review-and-pin'
-  | 'ai-assist'
-  | 'proposal-compare';
+export type ManualId = 'basics' | 'attach' | 'organize' | 'push' | 'robot' | 'review' | 'cad' | 'ai' | 'compare' | 'save';
 
-export type ManualGroup = '基本・モデル' | '動作' | 'レビュー・AI・比較';
+/** 操作する場所。css＝画面の部品（text があれば、その文字を含むもの）、part＝3D上の部品の名前。 */
+export type Target = { css: string; text?: string } | { part: string };
 
-export type TargetSpec =
-  | { kind: 'selector'; selector: string; text?: string; pad?: number }
-  | { kind: 'part'; nodeId: string; local?: [number, number, number]; radius?: number }
-  | { kind: 'point'; x: number; y: number; w?: number; h?: number };
-
-export type MouseActionKind = 'left-click' | 'right-click' | 'left-drag' | 'right-drag' | 'wheel' | 'type';
-
-export interface ManualSceneCard {
-  kind?: 'intro' | 'external-ai';
-  badge: string;
-  title: string;
-  sub?: string;
-  flow?: readonly [string, string, string];
-}
+export type Op =
+  | { do: 'press'; at: Target; button?: 'right'; ctrl?: true }
+  /** 欄に入力する。enter は最後に Enter を押す、paste は1文字ずつでなく一度に入れる */
+  | { do: 'type'; at: Target; text: string; enter?: true; paste?: true }
+  /** 一覧の部品を、別の部品の上へドラッグする */
+  | { do: 'drag'; from: Target; to: Target }
+  /** 3Dの上でドラッグして向きを変える（度） */
+  | { do: 'orbit'; degrees: number }
+  /** ホイールで拡大する（1より小さいほど近づく） */
+  | { do: 'wheel'; scale: number }
+  /** 開いた小さな画面を Esc で閉じる */
+  | { do: 'escape' }
+  /** 再生ボタンを押し、最後まで動かす */
+  | { do: 'play' }
+  /** 現れるまで待つ */
+  | { do: 'wait'; at: Target }
+  /** 変わったところを枠で示して、読む時間をとる。at がなければ、画面全体を見せる */
+  | { do: 'look'; at?: Target };
 
 export interface ManualStep {
-  at: number;
-  chip: string;
-  /** 14文字以内の短い行動ラベル（言葉に頼らず動画で伝えるため）。 */
-  label: string;
-}
-
-export interface ManualEvent {
-  at: number;
-  run: (stage: ManualStageApi) => void;
-}
-
-export interface ManualCue {
-  from: number;
-  to: number;
-  label?: string;
-  sceneCard?: ManualSceneCard;
-  zoom?: { scale: number; focus: TargetSpec };
-  highlight?: TargetSpec;
-  callout?: { target: TargetSpec; badge: string; caliper?: boolean };
-  arrow?: { from: TargetSpec; to: TargetSpec };
-  dragTrail?: { from: TargetSpec; to: TargetSpec };
-  cursor?: { to: TargetSpec; clickAt?: number; pressDuration?: number };
-  mouseAction?: { kind: MouseActionKind; sub?: string };
-}
-
-export interface ManualScenario {
-  id: ManualId;
-  group: ManualGroup;
   title: string;
-  keywords: string[];
-  duration: number;
-  steps: ManualStep[];
-  setup: (stage: ManualStageApi) => void;
-  events: ManualEvent[];
-  cues: ManualCue[];
-  onFrame?: (stage: ManualStageApi, t: number) => void;
+  text: string;
+  ops: Op[];
+  /** 前の手順で開いた入力欄などを引き継ぐ。前の手順をやり直して始まりの画面を作る */
+  resumes?: true;
 }
 
-export type UiPatch = Partial<
-  Pick<
-    ReturnType<typeof useUi.getState>,
-    | 'mode'
-    | 'tool'
-    | 'selection'
-    | 'selectedActionId'
-    | 'selectedReviewId'
-    | 'time'
-    | 'playing'
-    | 'speed'
-    | 'loop'
-    | 'leftOpen'
-    | 'rightOpen'
-    | 'modelPanel'
-    | 'aiOpen'
-    | 'pickPlaceOpen'
-    | 'selectedHit'
-    | 'showFloorGrid'
-    | 'commentDraft'
-    | 'mateFrom'
-    | 'teachPointId'
-    | 'showDoneReviews'
-    | 'expanded'
-  >
->;
-
-export interface ProceduralBoxSpec {
+/** 取込CADの代わりに再生画面で作る形状。寸法は mm、位置は部品の原点から。 */
+export interface StageShape {
   size: [number, number, number];
   offset?: [number, number, number];
   color?: string;
+  /** 円柱にする向き。size は外形の寸法 */
+  round?: 'x' | 'y' | 'z';
 }
-
-export interface ProceduralPartSpec {
-  path: string;
+export interface StageCad {
+  file: string;
   name: string;
-  size?: [number, number, number];
-  boxes?: ProceduralBoxSpec[];
-  position: [number, number, number];
-  color: string;
+  parts: { path: string; name: string; position: [number, number, number]; color: string; shapes: StageShape[] }[];
 }
 
-export interface ManualStageApi {
-  readonly ready: boolean;
-  setTheme: (theme: ThemeName) => void;
-  registerProceduralAsset: (file: string, rootName: string, parts: ProceduralPartSpec[]) => void;
-  loadFixture: (doc: ProjectDoc, uiPatch?: UiPatch, camera?: CameraView | null) => void;
-  rectOf: (selector: string, text?: string) => [number, number, number, number] | null;
-  project3D: (nodeId: string, local?: [number, number, number]) => [number, number] | null;
-  partScreenRect: (nodeId: string) => [number, number, number, number] | null;
-  click: (selector: string, text?: string) => void;
-  contextMenu: (selector: string) => void;
-  clickMenuItem: (labelIncludes: string) => void;
-  setInput: (selector: string, value: string) => void;
-  focusInput: (selector: string) => void;
-  typeInput: (selector: string, value: string, commitEnter?: boolean) => void;
-  flush: (fn: () => void) => void;
-  doc: typeof useDocument;
-  ui: typeof useUi;
-  ai: typeof useAi;
-  compare: typeof useCompare;
-  cadTransfer: typeof useCadTransfer;
-  check: typeof useCheck;
-  assets: typeof useAssets;
-  contacts: typeof useContacts;
-  cam: typeof cameraApi;
-  ops: {
-    addNode: typeof addNode;
-    updateNode: typeof updateNode;
-    moveNodes: typeof moveNodes;
-    groupSelection: typeof groupSelection;
-    closeGap: typeof closeGap;
-    refreshContacts: typeof refreshContacts;
-    transferToCad: typeof transferToCad;
-    addAction: typeof addAction;
-    updateAction: typeof updateAction;
-    selectStep: typeof selectStep;
-    createPickPlace: typeof createPickPlace;
-    showHit: typeof showHit;
-    addReview: typeof addReview;
-    prepareAiResult: typeof prepareAiResult;
-    applyAiResult: typeof applyAiResult;
-    createBranch: typeof createBranch;
-  };
+export interface ManualStart {
+  doc: ProjectDoc;
+  mode: Mode;
+  cad?: StageCad;
+}
+
+export interface Manual {
+  id: ManualId;
+  title: string;
+  start: () => ManualStart;
+  steps: ManualStep[];
 }
 
 export interface StageRect {
@@ -179,18 +70,37 @@ export interface StageRect {
   y: number;
   w: number;
   h: number;
-  cx: number;
-  cy: number;
 }
 
-export interface CameraZoom {
-  z: number;
-  tx: number;
-  ty: number;
+/** 手順の始まりの画面。中身は再生画面の中の store の状態で、外からは読まない。 */
+export type StageSnapshot = { readonly stage: unique symbol };
+
+/** 再生画面が window に出す窓口。 */
+export interface StageApi {
+  load: (start: ManualStart) => void;
+  resetView: () => void;
+  snapshot: () => StageSnapshot;
+  restore: (s: StageSnapshot) => void;
+  /** 画面に出ていて、操作できる状態になっているものの位置。まだなければ null */
+  rect: (t: Target) => StageRect | null;
+  press: (t: Target, opts: { right?: boolean; ctrl?: boolean }) => void;
+  type: (t: Target, text: string) => void;
+  enter: (t: Target) => void;
+  drag: (from: Target, to: Target) => Promise<void>;
+  escape: () => void;
+  camera: () => CameraView | null;
+  setCamera: (v: CameraView) => void;
+  /** 3Dを見せている範囲 */
+  viewArea: () => StageRect;
+  setPlaying: (on: boolean) => void;
+  isPlaying: () => boolean;
+  seekEnd: () => void;
+  /** 手順のつながりを確かめるための、装置の内容 */
+  doc: () => ProjectDoc;
 }
 
 declare global {
   interface Window {
-    __manualStage?: ManualStageApi;
+    __manualStage?: StageApi;
   }
 }

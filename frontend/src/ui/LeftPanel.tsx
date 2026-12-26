@@ -19,9 +19,9 @@ import {
   LockClosed16Regular,
   LockOpen16Regular,
   PanelLeft20Regular,
+  QuestionCircle20Regular,
   Rename20Regular,
   Search16Regular,
-  VideoClip20Regular,
   ZoomFit20Regular,
 } from '@fluentui/react-icons';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -41,8 +41,8 @@ import { setPartsLocked, setPartsVisible } from '../app/operations';
 import { cadSources } from '../domain/cadTransfer';
 import { groupCandidates } from '../domain/tree';
 import type { SceneNode } from '../domain/types';
-import { resolveManualForTreeNode } from '../manual/resolveManual';
-import { MANUAL_BY_ID } from '../manual/scenarios';
+import { manualOf } from '../manual/manuals';
+import { topicOfNode } from '../manual/resolveManual';
 import { useDocument } from '../store/documentStore';
 import { useManual } from '../store/manualStore';
 import { useUi } from '../store/uiStore';
@@ -145,14 +145,12 @@ export function LeftPanel() {
   if (adding) {
     return (
       <Dock side="left" width={left} label="部品を追加" testId="left-panel">
-        <div data-manual="add-and-move" className="flex min-h-0 flex-1 flex-col">
-          <PanelHead title="部品を追加" sub="選んだ部品の上に置きます。">
-            <IconBtn testId="close-palette" label="閉じる" tip="部品の一覧に戻る（Esc）" onClick={() => useUi.getState().setModelPanel('tree')}>
-              <Dismiss20Regular />
-            </IconBtn>
-          </PanelHead>
-          <AddPalette />
-        </div>
+        <PanelHead title="部品を追加" sub="選んだ部品の上に置きます。">
+          <IconBtn testId="close-palette" label="閉じる" tip="部品の一覧に戻る（Esc）" onClick={() => useUi.getState().setModelPanel('tree')}>
+            <Dismiss20Regular />
+          </IconBtn>
+        </PanelHead>
+        <AddPalette />
       </Dock>
     );
   }
@@ -239,7 +237,6 @@ export function LeftPanel() {
         role="tree"
         aria-label="部品"
         aria-multiselectable
-        data-manual="tree-and-lock"
         className="thin-scroll min-h-0 flex-1 overflow-auto px-2 pb-3"
         onDragOver={(e) => {
           if (e.target === e.currentTarget) {
@@ -466,11 +463,10 @@ export function LeftPanel() {
               <MenuDivider />
               <MenuItem
                 data-testid="context-play-manual"
-                icon={<VideoClip20Regular />}
-                secondaryContent={MANUAL_BY_ID[resolveManualForTreeNode(menuNode)].title}
-                onClick={() => useManual.getState().playManual(resolveManualForTreeNode(menuNode), { autoSelected: true })}
+                icon={<QuestionCircle20Regular />}
+                onClick={() => useManual.getState().show(topicOfNode(menuNode))}
               >
-                マニュアルを再生
+                使い方：{manualOf(topicOfNode(menuNode).id).title}
               </MenuItem>
               <MenuDivider />
               <MenuItem icon={<Delete20Regular />} onClick={deleteSelection} secondaryContent="Delete">

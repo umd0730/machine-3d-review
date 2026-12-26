@@ -64,7 +64,7 @@ function CarrySection({ action, node, nodes, assist, set }: { action: Action; no
   const pushes = !isConveyor(node) && node.kind !== 'turntable' && action.type === 'linear';
   const approach = assist?.approach;
   return (
-    <div data-testid="carry-section" data-manual="carry-work">
+    <div data-testid="carry-section">
       {action.carry.length ? (
         <ul className="mb-2 flex flex-col gap-1">
           {action.carry.map((id) => (

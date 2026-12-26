@@ -1,6 +1,8 @@
+import { isManualStage } from '../manual/stageMode';
 import type { Backend } from './backend';
 import { browserBackend } from './browserBackend';
 import { desktopBackend } from './desktopBackend';
+import { stageBackend } from './stageBackend';
 
 /** Wails のウィンドウ内で動いているか（WebView2 / アセットサーバー経由）。 */
 function isDesktop(): boolean {
@@ -9,5 +11,5 @@ function isDesktop(): boolean {
   return location.hostname === 'wails.localhost' || location.protocol === 'wails:' || !!w.chrome?.webview;
 }
 
-export const backend: Backend = isDesktop() ? desktopBackend : browserBackend;
+export const backend: Backend = isManualStage ? stageBackend : isDesktop() ? desktopBackend : browserBackend;
 export * from './backend';

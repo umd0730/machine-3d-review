@@ -17,6 +17,8 @@ export default defineConfig({
     baseURL: `http://127.0.0.1:${PORT}/?backend=browser`,
     viewport: { width: 1600, height: 960 },
     locale: 'ja-JP',
+    // はじめて起動したときの案内は e2e/manual.spec.ts だけで確かめ、ほかのテストでは出さない
+    storageState: { cookies: [], origins: [{ origin: `http://127.0.0.1:${PORT}`, localStorage: [{ name: 'mr.settings', value: JSON.stringify({ manualIntro: true }) }] }] },
     launchOptions: { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] },
     trace: 'retain-on-failure',
   },
