@@ -1,7 +1,9 @@
-// 設定画面：画面の明るさ・自動保存・自分の名前・外部 AI との接続（MCP）。
+// 設定画面：画面の明るさ・自動保存・自分の名前・新しいバージョンの確認・外部 AI との接続（MCP）。
 import { useEffect, useRef, useState } from 'react';
 import { AUTO_SAVE_CHOICES, autoSaveMinutes, setAutoSaveMinutes } from '../app/autoSave';
+import { version } from '../../package.json';
 import { getAuthor, setAuthor } from '../app/commands';
+import { checkForUpdate, setUpdateCheckEnabled, updateCheckEnabled } from '../app/updateCheck';
 import { backend, errorMessage, type McpStatus } from '../backend';
 import { CLIENTS, findClient } from '../mcp/clients';
 import { useMcp } from '../store/mcpStore';
@@ -212,6 +214,22 @@ function AutoSaveField() {
   );
 }
 
+function UpdateCheckField() {
+  const [on, setOn] = useState(updateCheckEnabled);
+  return (
+    <InkToggle
+      testId="update-check"
+      ariaLabel="新しいバージョンを知らせる"
+      checked={on}
+      onChange={(v) => {
+        setOn(v);
+        setUpdateCheckEnabled(v);
+        void checkForUpdate();
+      }}
+    />
+  );
+}
+
 function Dialog() {
   const theme = useUi((s) => s.theme);
   const status = useMcp((s) => s.status);
@@ -256,6 +274,13 @@ function Dialog() {
           <p className="text-[12px] text-text-3">指摘と返信に付きます。</p>
         </div>
         <NameField />
+      </div>
+      <div className={`${ROW} flex items-center gap-3`}>
+        <div className="flex-1">
+          <h3 className={HEADING}>新しいバージョンを知らせる</h3>
+          <p className="text-[12px] text-text-3">起動時に GitHub へ接続して確かめます。装置の情報は送りません。今のバージョンは {version} です。</p>
+        </div>
+        <UpdateCheckField />
       </div>
       <section aria-label="外部AIとの接続" className={ROW}>
         <div className="flex items-center gap-3">
