@@ -1,6 +1,7 @@
 // Ctrl+K / ⌘K コマンドパレット：部品検索・部品追加・モード切替・操作の即時実行。
 import {
   ArrowImport20Regular,
+  ArrowSwap20Regular,
   Comment20Regular,
   Cube20Regular,
   DocumentAdd20Regular,
@@ -22,6 +23,7 @@ import {
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { addNode, importModels, newProject, openProject, save, startComment, togglePlay } from '../app/commands';
 import { openProposal } from '../app/proposalCommands';
+import { cadSources } from '../domain/cadTransfer';
 import { ADD_GROUPS, KIND_INFO } from '../domain/factory';
 import { proposalLabel } from '../domain/proposals';
 import { compareView } from '../viewport/CompareCanvas';
@@ -45,9 +47,11 @@ interface CommandEntry {
 const ADDABLE = ADD_GROUPS.flatMap((g) => g.kinds);
 
 function CommandPaletteDialog() {
-  const nodes = useDocument((s) => s.doc.nodes);
-  const proposals = useDocument((s) => s.doc.proposals);
-  const activeId = useDocument((s) => s.doc.activeProposalId);
+  const doc = useDocument((s) => s.doc);
+  const nodes = doc.nodes;
+  const proposals = doc.proposals;
+  const activeId = doc.activeProposalId;
+  const toMove = doc.nodes.some((n) => n.kind === 'importPart') ? cadSources(doc).length : 0;
   const comparing = useUi((s) => s.mode === 'compare');
   const theme = useUi((s) => s.theme);
   const playing = useUi((s) => s.playing);
@@ -97,6 +101,21 @@ function CommandPaletteDialog() {
         icon: KIND_ICON[k],
         run: () => addNode(k),
       })),
+      ...(!comparing && toMove > 0
+        ? [
+            {
+              id: 'cad-replace',
+              group: '部品',
+              label: '仮部品をCAD部品に差し替える',
+              hint: `残り ${toMove}`,
+              icon: <ArrowSwap20Regular />,
+              run: () => {
+                ui.setMode('model');
+                ui.setModelPanel('cad');
+              },
+            },
+          ]
+        : []),
       // 比較画面では部品を選んでも画面に出ない
       ...(comparing ? [] : nodes).map((n) => ({
         id: `node-${n.id}`,
@@ -124,7 +143,7 @@ function CommandPaletteDialog() {
       },
       { id: 'present', group: 'ファイル・表示', label: '見せる（3Dだけを映す）', shortcut: 'F11', icon: <SlidePlay20Regular />, run: () => ui.setPresentation(true) },
     ];
-  }, [nodes, theme, playing, proposals, activeId, comparing]);
+  }, [nodes, theme, playing, proposals, activeId, comparing, toMove]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();

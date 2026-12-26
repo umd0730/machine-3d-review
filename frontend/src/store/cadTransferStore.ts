@@ -1,11 +1,11 @@
-// 「構想からCADへ引き継ぐ」の途中の状態。段を移っても続きから進められるよう、画面の外で持つ。
+// 「仮部品をCAD部品に差し替える」の途中の状態。段を移っても続きから進められるよう、画面の外で持つ。
 import { create } from 'zustand';
 import type { CadSource } from '../domain/cadTransfer';
 
 interface CadTransferState {
-  /** 移した部品と移し先。元に戻すと動きが構想の部品へ戻るため、画面では今の文書と突き合わせて使う */
+  /** 差し替えた仮部品と差し替え先。元に戻すと動きが仮部品へ戻るため、画面では今の文書と突き合わせて使う */
   moved: Record<string, { source: CadSource; to: string }>;
-  /** 利用者が選んだ移し先 */
+  /** 利用者が選んだ差し替え先 */
   picks: Record<string, string>;
 }
 

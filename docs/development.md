@@ -48,8 +48,8 @@ go vet ./internal/... && go test ./internal/...
 | `internal/mcpserver/` | MCP の通信（Streamable HTTP）・認証・入力検査。実処理は画面側へ中継 |
 | `internal/project/` | `.m3r` の読み書き、作業フォルダ、復旧データ、設定ファイル、最近使ったファイル |
 | `internal/windowsize/` | ウィンドウサイズの保持・補正 |
-| `frontend/src/domain/` | データ型、旧形式の変換、速度プロファイル、スケジュール計算、姿勢計算、密着の計算、ロボットの関節角と経路、部品構成操作、CADへの引き継ぎ、干渉確認と「要対応」の集計、案の分岐と比較（純関数） |
-| `frontend/src/store/` | ドキュメント（Undo/Redo）、画面状態、最近の色、CADへの引き継ぎ、案の比較、AI・MCP状態、設定 |
+| `frontend/src/domain/` | データ型、旧形式の変換、速度プロファイル、スケジュール計算、姿勢計算、密着の計算、ロボットの関節角と経路、部品構成操作、仮部品のCAD差し替え、干渉確認と「要対応」の集計、案の分岐と比較（純関数） |
+| `frontend/src/store/` | ドキュメント（Undo/Redo）、画面状態、最近の色、仮部品のCAD差し替え、案の比較、AI・MCP状態、設定 |
 | `frontend/src/ai/` | AIへの指示文生成、形状のテキスト化、AI変更データの検査と反映（純関数） |
 | `frontend/src/mcp/` | MCP ツールの定義・処理、AIクライアントごとの接続設定生成、直接操作の指示文生成 |
 | `frontend/src/viewport/` | 3D表示（React Three Fiber）、ギズモ、面合わせと密着の表示、動作とロボット位置のガイド、コメントピン、撮影、配置計算、案を並べる描画 |

@@ -37,7 +37,7 @@ import {
   updateNode,
 } from '../app/commands';
 import { setPartsLocked, setPartsVisible } from '../app/operations';
-import { cadSources, isCad } from '../domain/cadTransfer';
+import { cadSources } from '../domain/cadTransfer';
 import { groupCandidates } from '../domain/tree';
 import type { SceneNode } from '../domain/types';
 import { useDocument } from '../store/documentStore';
@@ -128,7 +128,7 @@ export function LeftPanel() {
     requestAnimationFrame(() => listRef.current?.querySelector(`[data-node="${selection[0]}"]`)?.scrollIntoView({ block: 'nearest' }));
   }, [selection, nodes]);
 
-  const toMove = useDocument((s) => (s.doc.nodes.some(isCad) ? cadSources(s.doc).length : 0));
+  const toMove = useDocument((s) => (s.doc.nodes.some((n) => n.kind === 'importPart') ? cadSources(s.doc).length : 0));
 
   if (!leftOpen) {
     return (
@@ -209,8 +209,8 @@ export function LeftPanel() {
       {toMove > 0 ? (
         <button type="button" data-testid="open-cad" onClick={() => useUi.getState().setModelPanel('cad')} className="focus-ring mx-3 mb-2 flex min-h-8 shrink-0 items-center gap-2 rounded-lg border border-accent-line bg-accent-soft px-2.5 py-1 text-left text-[12px] text-accent-text">
           <ArrowSwap20Regular className="h-4 w-4 shrink-0" />
-          <span className="flex-1">構想からCADへ引き継ぐ</span>
-          <span className="num">残り {toMove}</span>
+          <span className="flex-1 leading-snug">仮部品をCAD部品に差し替える</span>
+          <span className="num shrink-0">残り {toMove}</span>
         </button>
       ) : null}
 
