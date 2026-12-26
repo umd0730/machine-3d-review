@@ -281,7 +281,7 @@ function ManualDialogInner() {
     if (!stageReady || !playing) return;
     lastNowRef.current = performance.now();
     const tick = (now: number) => {
-      const dt = Math.min(0.1, Math.max(0, (now - lastNowRef.current) / 1000));
+      const dt = Math.min(0.5, Math.max(0, (now - lastNowRef.current) / 1000));
       lastNowRef.current = now;
       const st = useManual.getState();
       if (!st.playing) return;
@@ -497,6 +497,7 @@ function ManualDialogInner() {
           <div ref={stageBoxRef} className="grid min-h-0 flex-1 place-items-center">
             <div
               data-testid="manual-stage"
+              data-stage-ready={stageReady ? 'true' : 'false'}
               className="relative shrink-0 overflow-hidden rounded-[10px] border border-line-2 bg-[#090a0d]"
               style={{ width: stageSize.w, height: stageSize.h }}
             >

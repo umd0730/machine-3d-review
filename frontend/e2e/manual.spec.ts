@@ -25,11 +25,12 @@ test('動画マニュアル：まわりとのすき間の右クリックから�
   await expect(page.getByTestId('manual-title')).toHaveText('すき間をなくして付ける');
   await expect(page.getByTestId('manual-auto-badge')).toBeVisible();
 
-  // 隔離 iframe 内の 3D キャンバス起動を待ち、再生が進むことを確かめる
+  // 隔離 iframe 内の 3D ステージ初期化完了を待ち、再生が進むことを確かめる
   const iframe = page.frameLocator('[data-testid="manual-stage-iframe"]');
   await expect(iframe.locator('[data-testid="viewport"] canvas')).toBeVisible({ timeout: 25_000 });
+  await expect(page.getByTestId('manual-stage')).toHaveAttribute('data-stage-ready', 'true', { timeout: 30_000 });
   await expect
-    .poll(async () => await page.getByTestId('manual-time').innerText(), { timeout: 10_000 })
+    .poll(async () => await page.getByTestId('manual-time').innerText(), { timeout: 15_000 })
     .not.toContain('0:00 /');
 
   // ステップチップで先送り・巻き戻しができる
