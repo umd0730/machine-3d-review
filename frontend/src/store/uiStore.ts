@@ -97,8 +97,8 @@ interface UiState {
   setLiveEdit: (v: string | null) => void;
 }
 
-// ui-moments 準拠：既定は黒曜石ダーク表示。利用者がライトを選んだ場合は維持する
-const loadTheme = (): ThemeName => (getSetting('theme') === 'light' ? 'light' : 'dark');
+// 標準は明るい表示。利用者が暗い表示を選んだ場合は維持する
+const loadTheme = (): ThemeName => (getSetting('theme') === 'dark' ? 'dark' : 'light');
 
 export const useUi = create<UiState>((set) => ({
   mode: 'motion',

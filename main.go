@@ -79,7 +79,7 @@ func openMainWindow(app *application.App, projectService *services.ProjectServic
 		MinWidth:         minSize.Width,
 		MinHeight:        minSize.Height,
 		Screen:           primary,
-		BackgroundColour: application.NewRGB(11, 13, 16),
+		BackgroundColour: application.NewRGB(244, 244, 246), // 明るい表示の背景（--bg）と同じ色
 		URL:              "/",
 	})
 

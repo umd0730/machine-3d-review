@@ -402,13 +402,19 @@ test('コマンドパレット：Ctrl+K から部品検索・明るさの切替�
   const palette = page.getByTestId('command-palette');
   await expect(palette).toBeVisible();
   const input = page.getByTestId('command-input');
-  await input.fill('明るい');
+  // 設定がないときは明るい表示で始まる
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  await input.fill('暗い');
   await page.keyboard.press('Enter');
   await expect(palette).toBeHidden();
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  // 選んだ表示は、次に開いたときも残る
+  await page.reload();
+  await expect(page.getByTestId('cycle-time')).toContainText('2.77');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await page.getByTestId('more-menu').click();
   await page.getByTestId('theme-toggle').click();
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
 });
 
 test('段ごとの工程表の表示と、パネルの折りたたみができる', async ({ page }) => {
