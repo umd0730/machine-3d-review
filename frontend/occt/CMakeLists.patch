@@ -1,0 +1,48 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 5e1568d..5214a64 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -304,20 +304,23 @@ file (GLOB
+ 	${OcctImportJSSourcesFolder}/*.hpp
+ 	${OcctImportJSSourcesFolder}/*.cpp
+ )
++# STEP の読込だけに使うため、IGES・BREP と元の入口（ReadFile）は含めない
++list (FILTER OcctImportJSSourceFiles EXCLUDE REGEX "/(js-interface|importer-iges|importer-brep)\\.cpp$")
+ source_group ("Sources" FILES ${OcctImportJSSourceFiles})
+ source_group ("OCCT" FILES ${OcctSourceFiles})
+ 
+ if (${EMSCRIPTEN})
+ 	add_executable (OcctImportJS ${OcctImportJSSourceFiles} ${OcctSourceFiles})
+ 	target_compile_options (OcctImportJS PUBLIC "$<$<CONFIG:Debug>:-gsource-map>")
+-	target_compile_options (OcctImportJS PUBLIC "$<$<CONFIG:Release>:-Oz>")
++	target_compile_options (OcctImportJS PUBLIC "$<$<CONFIG:Release>:-O3;-flto>")
+ 	target_compile_options (OcctImportJS PUBLIC -fexceptions)
+ 	target_compile_options (OcctImportJS PUBLIC -fwasm-exceptions)
+ 
+ 	target_link_options (OcctImportJS PUBLIC -sMODULARIZE=1)
+-	target_link_options (OcctImportJS PUBLIC -sEXPORT_NAME='occtimportjs')
++	target_link_options (OcctImportJS PUBLIC -sEXPORT_ES6=1 -sENVIRONMENT=worker)
++	target_link_options (OcctImportJS PUBLIC "$<$<CONFIG:Release>:-O3;-flto>")
+ 	target_link_options (OcctImportJS PUBLIC -sSTACK_SIZE=10MB)
+-	target_link_options (OcctImportJS PUBLIC -sALLOW_MEMORY_GROWTH=1 --no-heap-copy)
++	target_link_options (OcctImportJS PUBLIC -sALLOW_MEMORY_GROWTH=1 -sMAXIMUM_MEMORY=4GB)
+ 	target_link_options (OcctImportJS PUBLIC -fwasm-exceptions)
+ 	
+ 	# to check for memory errors
+@@ -330,7 +333,7 @@ endif ()
+ 
+ target_compile_options (OcctImportJS PUBLIC -DOCCT_NO_PLUGINS)
+ target_include_directories (OcctImportJS PUBLIC	${OcctIncludeDirs})
+-set_target_properties(OcctImportJS PROPERTIES OUTPUT_NAME occt-import-js)
++set_target_properties(OcctImportJS PROPERTIES OUTPUT_NAME occt-step)
+ set_target_properties (OcctImportJS PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/${CMAKE_BUILD_TYPE}")
+ 
+ 
+@@ -349,3 +352,7 @@ else ()
+ 	target_link_libraries (OcctImportJSExample OcctImportJS)
+ 	set_target_properties (OcctImportJSExample PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/${CMAKE_BUILD_TYPE}")
+ endif ()
++
++# STEP の字句解析は、既定では入力を1文字ずつ読む。flex が用意している差し替え口で、まとめ読みに変える
++set_source_files_properties (occt/src/StepFile/lex.step.cxx PROPERTIES COMPILE_OPTIONS
++	"-DYY_BUF_SIZE=262144;-DYY_READ_BUF_SIZE=131072;-DYY_INPUT(buf,result,max_size)=result=(int)yyin.rdbuf()->sgetn(buf,max_size)")

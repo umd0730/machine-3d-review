@@ -533,18 +533,18 @@ test('右クリック：選択した複数の部品を既存のグループへ�
 
 /** STEP の解析結果を差し替えて取り込む。壊れた形状の STEP は用意しづらいため。boxes は一辺・中心位置（mm）。 */
 async function importFakeStep(page: Page, boxes: { size: number; at: [number, number, number]; broken?: boolean }[]) {
-  await page.route('**/occt/step-worker.js', (r) =>
+  await page.route('**/occt/occt-step.js', (r) =>
     r.fulfill({
       contentType: 'text/javascript',
       body: `const meshes = ${JSON.stringify(boxes)}.map(({ size, at, broken }) => {
-        const array = [];
-        for (let i = 0; i < 8; i++) array.push(...[i & 1, (i >> 1) & 1, i >> 2].map((v, k) => (v - 0.5) * size + at[k]));
-        if (broken) array[0] = NaN;
-        return { name: '', color: [0.6, 0.6, 0.6], attributes: { position: { array } }, brep_faces: [],
-          index: { array: [0,2,3,0,3,1, 4,5,7,4,7,6, 0,1,5,0,5,4, 2,6,7,2,7,3, 0,4,6,0,6,2, 1,3,7,1,7,5] } };
+        const position = new Float32Array(24);
+        for (let i = 0; i < 8; i++) position.set([i & 1, (i >> 1) & 1, i >> 2].map((v, k) => (v - 0.5) * size + at[k]), i * 3);
+        if (broken) position[0] = NaN;
+        return { kind: 0, name: '', color: [0.6, 0.6, 0.6], position, normal: new Float32Array(24),
+          index: new Uint32Array([0,2,3,0,3,1, 4,5,7,4,7,6, 0,1,5,0,5,4, 2,6,7,2,7,3, 0,4,6,0,6,2, 1,3,7,1,7,5]) };
       });
       const root = { name: '', meshes: [], children: meshes.map((_, i) => ({ name: 'P' + i, meshes: [i], children: [] })) };
-      onmessage = (e) => postMessage({ id: e.data.id, result: { success: true, meshes, root } });`,
+      export default async () => ({ OpenStep: () => ({ success: true, boxes: new Float64Array(8) }), MeshStep: () => ({ root, meshes }) });`,
     }),
   );
   await openSample(page);

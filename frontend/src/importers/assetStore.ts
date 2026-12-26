@@ -3,7 +3,8 @@ import { create } from 'zustand';
 import { createNode } from '../domain/factory';
 import { newId } from '../domain/tree';
 import type { AssetRef, SceneNode, UpAxis } from '../domain/types';
-import { importedColor, parseModel, type ImportedModel, type ImportedPart } from './loadModel';
+import { importedColor, type ImportedModel, type ImportedPart } from './loadModel';
+import { readModel } from './readModel';
 import { DEFAULT_UP_AXES, upAxisGroup, uprightRotation } from './upAxis';
 
 export type AssetEntry =
@@ -21,32 +22,54 @@ export const useAssets = create<AssetState>((set) => ({
   set: (file, e) => set((s) => ({ entries: { ...s.entries, [file]: e } })),
 }));
 
-const inflight = new Map<string, Promise<ImportedModel>>();
+const inflight = new Map<string, { promise: Promise<ImportedModel>; abort: AbortController }>();
 
 /** 取込ファイルを読み込んで形状をキャッシュする（同じファイルは1回だけ読む）。 */
 export function ensureAsset(asset: AssetRef, url: string): Promise<ImportedModel> {
   const cur = useAssets.getState().entries[asset.file];
   if (cur?.status === 'ready') return Promise.resolve(cur.model);
   const running = inflight.get(asset.file);
-  if (running) return running;
+  if (running) return running.promise;
   useAssets.getState().set(asset.file, { status: 'loading' });
-  const p = (async () => {
-    if (!url) throw new Error('取込ファイルが見つかりません。プロジェクトを開き直すか、モデルを取り込み直してください');
-    const res = await fetch(url);
-    if (!res.ok) throw new Error(`取込ファイルを読めません（HTTP ${res.status}）`);
-    const buf = await res.arrayBuffer();
-    return parseModel(buf, asset.format, asset.unitScale, asset.name);
+  const abort = new AbortController();
+  const { signal } = abort;
+  const promise = (async () => {
+    try {
+      if (!url) throw new Error('取込ファイルが見つかりません。プロジェクトを開き直すか、モデルを取り込み直してください');
+      const res = await fetch(url, { signal });
+      if (!res.ok) throw new Error(`取込ファイルを読めません（HTTP ${res.status}）`);
+      const model = await readModel(await res.arrayBuffer(), asset, signal);
+      signal.throwIfAborted();
+      useAssets.getState().set(asset.file, { status: 'ready', model });
+      return model;
+    } catch (e) {
+      signal.throwIfAborted(); // 中止したファイルの状態は、中止した側が片付けている
+      useAssets.getState().set(asset.file, { status: 'error', message: e instanceof Error ? e.message : String(e) });
+      throw e;
+    }
   })();
-  inflight.set(asset.file, p);
-  p.then(
-    (model) => useAssets.getState().set(asset.file, { status: 'ready', model }),
-    (e: unknown) => useAssets.getState().set(asset.file, { status: 'error', message: e instanceof Error ? e.message : String(e) }),
-  ).finally(() => inflight.delete(asset.file));
-  return p;
+  inflight.set(asset.file, { promise, abort });
+  const finish = () => {
+    if (inflight.get(asset.file)?.abort === abort) inflight.delete(asset.file);
+  };
+  promise.then(finish, finish);
+  return promise;
+}
+
+/** 読込を途中でやめたことによる失敗か。利用者には知らせない。 */
+export const isLoadAborted = (e: unknown) => e instanceof DOMException && e.name === 'AbortError';
+
+/** 取り込むのをやめたファイルの読込を止め、読み終えた形状も捨てる。 */
+export function dropAssets(files: string[]) {
+  for (const f of files) {
+    inflight.get(f)?.abort.abort();
+    inflight.delete(f);
+  }
+  useAssets.setState((s) => ({ entries: Object.fromEntries(Object.entries(s.entries).filter(([f]) => !files.includes(f))) }));
 }
 
 export function clearAssets() {
-  useAssets.setState({ entries: {} });
+  dropAssets([...new Set([...inflight.keys(), ...Object.keys(useAssets.getState().entries)])]);
 }
 
 /**

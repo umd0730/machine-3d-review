@@ -53,7 +53,8 @@ go vet ./internal/... && go test ./internal/...
 | `frontend/src/mcp/` | MCP ツールの定義・処理、AIクライアントごとの接続設定生成、直接操作の指示文生成 |
 | `frontend/src/viewport/` | 3D表示（React Three Fiber）、ギズモ、面合わせと密着の表示、動作とロボット位置のガイド、コメントピン、撮影、配置計算、案を並べる描画 |
 | `frontend/src/ui/`, `frontend/src/app/` | 画面部品と操作コマンド・レビューと比較の干渉確認・自動保存・自動復旧タイマー |
-| `frontend/src/importers/` | CAD取込（STEP は Web Worker で読み込み） |
+| `frontend/src/importers/` | CAD取込。STEP は `step/` で複数の Web Worker に分けて読む。ほかの形式は、1MB以上なら Web Worker、小さければその場で読む |
+| `frontend/occt/` | STEP 読込部品（WebAssembly）のビルド済みファイルと、作り直すためのソース・手順 |
 | `frontend/src/backend/` | デスクトップ版／ブラウザ版のバックエンド抽象化 |
 | `samples/` | 試用・確認用のサンプル CAD ファイル |
 | `promo/` | 紹介動画と README 先頭ループ画像の生成スクリプト群 |
@@ -118,7 +119,8 @@ assets/<sha256先頭16桁>.<拡張子>    取り込んだCADファイル（内�
 - **アプリアイコン**：元データは `build/appicon.svg` です。変更した場合は 1024×1024 の `build/appicon.png` を書き出し、`wails3 task common:generate:icons` で `build/windows/icon.ico` を再生成します。画面左上のロゴとファビコンは `frontend/public/appicon.svg` を使うため、同じ内容に揃えてください。
 - **サンプル CAD**：`samples/` 内のサンプル CAD（`rotary-assembly_animated.glb` を除く生成物）は `node frontend/scripts/make-samples.mjs` で再生成できます。
 - **紹介動画とループ画像**：生成手順・構成・編集箇所は [promo/README.md](../promo/README.md) を参照してください。
-- **同梱ファイル（STEP 読込・ライセンス）**：`frontend/scripts/copy-vendor.mjs`（`predev` / `prebuild` / `prebuild:dev` で自動実行）が、`occt-import-js` の WebAssembly とライセンスファイルを `frontend/public/occt/` へ、`geist`・`occt-import-js`・OCCT のライセンス全文を `frontend/public/licenses/` へ複製します。
+- **同梱ファイル（STEP 読込・ライセンス）**：`frontend/scripts/copy-vendor.mjs`（`predev` / `prebuild` / `prebuild:dev` で自動実行）が、STEP 読込部品（`frontend/occt/prebuilt/`）を `frontend/public/occt/` へ、`geist`・`occt-import-js`・OCCT のライセンス全文を `frontend/public/licenses/` へ複製します。
+- **STEP 読込部品の更新**：ふだんの開発・CI・リリースでは、リポジトリに入っているビルド済みファイルを使います。OCCT の更新や入口の変更で作り直すときだけ Docker が必要です。手順と確認方法は [frontend/occt/README.md](../frontend/occt/README.md) を参照してください。
 
 ## CI/CD とリリース手順（GitHub Actions）
 

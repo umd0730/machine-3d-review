@@ -11,8 +11,9 @@ import { withMark } from '../domain/hits';
 import { parseProject, serializeProject } from '../domain/serialize';
 import { colorTargetNodes, removalImpact } from '../domain/tree';
 import type { Action, AssetRef, NodeKind, ProjectDoc, SceneNode } from '../domain/types';
-import { clearAssets, ensureAsset, nodesFromModel, type AssetEntry } from '../importers/assetStore';
+import { clearAssets, dropAssets, ensureAsset, isLoadAborted, nodesFromModel, useAssets, type AssetEntry } from '../importers/assetStore';
 import { defaultUnitScale } from '../importers/loadModel';
+import { prepareStepReader } from '../importers/step/reader';
 import { readUpAxes, UP_AXIS_GROUPS, upAxisGroup, type UpAxes } from '../importers/upAxis';
 import { useAi } from '../store/aiStore';
 import { comparedCycle, useCompare } from '../store/compareStore';
@@ -348,7 +349,7 @@ export function suggestedName() {
 export async function ensureAllAssets(d: ProjectDoc, workspaceId: string) {
   const results = await Promise.allSettled(d.assets.map((a) => ensureAsset(a, backend.assetUrl(workspaceId, a.file))));
   const failed = results
-    .map((r, i) => (r.status === 'rejected' ? `${d.assets[i].name}：${errorMessage(r.reason)}` : null))
+    .map((r, i) => (r.status === 'rejected' && !isLoadAborted(r.reason) ? `${d.assets[i].name}：${errorMessage(r.reason)}` : null))
     .filter((x): x is string => !!x);
   if (failed.length) {
     notify('error', '一部のCADを表示できません', `${failed.join(' / ')}。部品と動作は読み込めています。CADを取り込み直してください。`);
@@ -488,21 +489,27 @@ async function askUpAxes(files: Pick<AssetRef, 'name' | 'format'>[]): Promise<Up
 }
 
 export async function importModels() {
+  prepareStepReader();
   try {
     const res = await backend.importModels();
     if (res.cancelled) return;
     if (res.workspaceId) useDocument.getState().setWorkspace(res.workspaceId);
     for (const f of res.failed) notify('error', '取り込めないファイルがありました', f);
     if (res.assets.length === 0) return;
-    const axes = await askUpAxes(res.assets);
-    if (!axes) return;
+    const assets = res.assets.map((f): AssetRef => ({ ...f, unitScale: defaultUnitScale(f.format) }));
+    // 上方向を選んでいる間に読み始める。複数のファイルは同時に読み、選んだ順に画面へ加える
+    const known = useAssets.getState().entries;
+    const started = assets.map((a) => a.file).filter((f) => !known[f]);
+    const loads = assets.map((a) => ensureAsset(a, backend.assetUrl(res.workspaceId, a.file)));
+    for (const l of loads) l.catch(() => {}); // 失敗は、画面へ加えるときに知らせる
+    const axes = await askUpAxes(assets);
+    if (!axes) return dropAssets(started);
     const concept = cadSources(doc()).length > 0;
     const done: { name: string; rootId: string; parts: number; tris: number; invalid: number; scaled: boolean }[] = [];
-    for (const file of res.assets) {
-      ui().setBusy(`「${file.name}」を読み込んでいます…（大きなファイルは時間がかかります）`);
-      const asset: AssetRef = { ...file, unitScale: defaultUnitScale(file.format) };
+    for (const [i, asset] of assets.entries()) {
+      ui().setBusy(`「${asset.name}」を読み込んでいます…（大きなファイルは時間がかかります）`);
       try {
-        const model = await ensureAsset(asset, backend.assetUrl(res.workspaceId, file.file));
+        const model = await loads[i];
         if (model.triangleCount === 0) throw new Error('表示できる面が含まれていません（部品が別ファイルに分かれた STEP の場合は、1つのファイルにまとめて書き出す必要があります）');
         const { nodes, rootId } = nodesFromModel(model, asset, axes[upAxisGroup(asset.format)]);
         apply('CADを取り込む', (d) => {
@@ -513,9 +520,9 @@ export async function importModels() {
             d.meta.stage = 'design';
           }
         });
-        done.push({ name: file.name, rootId, parts: model.partCount, tris: model.triangleCount, invalid: model.invalidTriangles ?? 0, scaled: asset.unitScale !== 1 });
+        done.push({ name: asset.name, rootId, parts: model.partCount, tris: model.triangleCount, invalid: model.invalidTriangles ?? 0, scaled: asset.unitScale !== 1 });
       } catch (e) {
-        notify('error', `「${file.name}」を読み込めませんでした`, `${errorMessage(e)}。別の形式（STEP・GLB・STL・OBJ）で書き出し直して、もう一度取り込んでください。`);
+        notify('error', `「${asset.name}」を読み込めませんでした`, `${errorMessage(e)}。別の形式（STEP・GLB・STL・OBJ）で書き出し直して、もう一度取り込んでください。`);
       }
     }
     if (done.length > 0) {
