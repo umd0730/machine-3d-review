@@ -87,7 +87,7 @@ function ImportInfo({ node }: { node: Extract<SceneNode, { kind: 'importRoot' | 
   const asset = useDocument((s) => s.doc.assets.find((a) => a.file === node.params.assetFile));
   const entry = useAssets((s) => s.entries[node.params.assetFile]);
   return (
-    <Sec title="取り込んだCAD">
+    <Sec title="取り込んだCAD" testId="cad-info">
       <dl className="grid grid-cols-[64px_1fr] gap-y-1 text-[12px]">
         <dt className="text-text-3">ファイル</dt>
         <dd className="truncate text-text" title={asset?.name}>

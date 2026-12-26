@@ -504,7 +504,7 @@ export async function importModels() {
     for (const l of loads) l.catch(() => {}); // 失敗は、画面へ加えるときに知らせる
     const axes = await askUpAxes(assets);
     if (!axes) return dropAssets(started);
-    const concept = cadSources(doc()).length > 0;
+    const hasTempBindings = cadSources(doc()).length > 0;
     const done: { name: string; rootId: string; parts: number; tris: number; invalid: number; scaled: boolean }[] = [];
     for (const [i, asset] of assets.entries()) {
       ui().setBusy(`「${asset.name}」を読み込んでいます…（大きなファイルは時間がかかります）`);
@@ -530,7 +530,8 @@ export async function importModels() {
       ui().select(roots);
       for (const r of roots) ui().setExpanded(r, true);
       ui().setMode('model');
-      if (concept) ui().setModelPanel('cad');
+      const canReplace = hasTempBindings && doc().nodes.some((n) => n.kind === 'importPart');
+      if (canReplace) ui().setModelPanel('cad');
       setTimeout(() => {
         const { ignored, size } = cameraApi.fit(roots);
         const m = size.map((v) => `${(v / 1000).toFixed(1)} m`).join(' × ');
@@ -547,7 +548,7 @@ export async function importModels() {
       notify(
         'success',
         done.length === 1 ? `「${done[0].name}」を取り込みました` : `CADを ${done.length} 件取り込みました`,
-        `${lines.join(' ／ ')}。${done.some((d) => d.scaled) ? 'glTF は m 単位として mm に換算しています。' : ''}${concept ? '構想の部品の動きと指摘を、左のパネルでCADへ移せます。' : ''}`,
+        `${lines.join(' ／ ')}。${done.some((d) => d.scaled) ? 'glTF は m 単位として mm に換算しています。' : ''}${canReplace ? '仮部品の動きと指摘を、左のパネルでCAD部品へ差し替えられます。' : ''}`,
         { timeout: 9000 },
       );
     }

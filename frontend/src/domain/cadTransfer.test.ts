@@ -17,7 +17,7 @@ function withCad(names: string[]): { doc: ProjectDoc; parts: SceneNode[] } {
   return { doc, parts };
 }
 
-describe('構想からCADへの引き継ぎ', () => {
+describe('仮部品からCAD部品への差し替え', () => {
   let parts: SceneNode[];
   beforeEach(() => {
     const made = withCad(['BASE_FRAME', 'PUSH_CYLINDER_CDQ2', 'WORK_DUMMY']);

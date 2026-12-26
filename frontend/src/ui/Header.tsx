@@ -12,6 +12,7 @@ import {
   History20Regular,
   Keyboard20Regular,
   MoreHorizontal20Regular,
+  QuestionCircle20Regular,
   Rename20Regular,
   Save20Regular,
   Search20Regular,
@@ -30,6 +31,7 @@ import { useCheck, useCheckSummary } from '../app/reviewCheck';
 import { backend } from '../backend';
 import { useAi } from '../store/aiStore';
 import { isDirty, useDocument } from '../store/documentStore';
+import { useManual } from '../store/manualStore';
 import { useMcp } from '../store/mcpStore';
 import { useUi } from '../store/uiStore';
 import { useDockState, useNarrow } from '../viewport/dock';
@@ -338,6 +340,9 @@ export function Header() {
           }}
         >
           {narrow ? null : '見せる'}
+        </Btn>
+        <Btn kind="quiet" testId="open-manuals" aria-label="使い方" title="使い方：操作を動画で見ます" icon={<QuestionCircle20Regular />} onClick={() => useManual.getState().show(null)}>
+          {narrow ? null : '使い方'}
         </Btn>
         <MoreMenu />
       </div>

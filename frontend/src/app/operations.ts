@@ -57,10 +57,10 @@ export function transferParts(fromId: string, toId: string) {
   return res;
 }
 
-/** 構想の部品に付けた動き・指摘をCADの部品へまとめて移し、移し終えた構想の部品を隠す。moved は、前に移し終えた部品。 */
+/** 仮部品に付けた動き・指摘をCAD部品へまとめて付け替え、差し替えた仮部品を隠す。moved は、前に差し替えた仮部品。 */
 export function transferToCad(pairs: { from: string; to: string }[], moved: string[]) {
   const res = { actions: 0, reviews: 0, unaligned: 0 };
-  apply(pairs.length > 1 ? `部品 ${pairs.length} 個の動きと指摘をCADへ移す` : '動きと指摘をCADへ移す', (d) => {
+  apply(pairs.length > 1 ? `仮部品 ${pairs.length} 個をCAD部品に差し替える` : '仮部品をCAD部品に差し替える', (d) => {
     for (const { from, to } of pairs) {
       const r = transferBindings(d, from, to);
       res.actions += r.actions;

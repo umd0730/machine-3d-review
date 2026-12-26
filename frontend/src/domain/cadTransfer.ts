@@ -1,4 +1,4 @@
-// 構想の部品に付けた動き・指摘を、取り込んだCADの部品へ移すときの、対象の一覧と移し先の候補。
+// 仮部品に付けた動き・指摘を、取り込んだCAD部品へ付け替えて差し替えるときの、対象の一覧と差し替え先の候補。
 import { isRobot } from './linkage';
 import { descendantIds, nodeMap } from './tree';
 import type { NodeKind, ProjectDoc, SceneNode, Vec3 } from './types';
@@ -12,7 +12,7 @@ export interface CadSource {
   reviews: number;
 }
 
-/** 移せる動きか指摘が付いている構想の部品。登録位置へ動かす工程は、ロボット以外へ移せないため数えない。 */
+/** 付け替えられる動きか指摘が付いている仮部品。登録位置へ動かす工程は、ロボット以外へ移せないため数えない。 */
 export function cadSources(doc: ProjectDoc): CadSource[] {
   return doc.nodes.flatMap((n) => {
     if (isCad(n)) return [];
@@ -22,7 +22,7 @@ export function cadSources(doc: ProjectDoc): CadSource[] {
   });
 }
 
-/** 移し終えた部品のうち、隠してよいもの。まだ移していない部品やCADを子に持つ間は、一緒に消えないよう残す。 */
+/** 差し替え終えた仮部品のうち、隠してよいもの。まだ差し替えていない仮部品やCADを子に持つ間は、一緒に消えないよう残す。 */
 export function hideable(doc: ProjectDoc, moved: string[]): string[] {
   const map = nodeMap(doc.nodes);
   const left = new Set(cadSources(doc).map((s) => s.id));
@@ -48,7 +48,7 @@ const WORK = ['work', 'dummy', 'product', 'ワーク'];
 /** 名前を、記号・大文字小文字・文字種の切り替わりで区切る。 */
 const tokens = (name: string): string[] => (name.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase().match(/[a-z]{3,}|[ァ-ヶー]{2,}|[一-龠]{2,}/g) ?? []);
 
-/** 名前と位置の近さから、部品ごとに移し先の候補を1つ選ぶ。確かな手がかりがなければ選ばない。 */
+/** 名前と位置の近さから、仮部品ごとに差し替え先の候補を1つ選ぶ。確かな手がかりがなければ選ばない。 */
 export function suggestTargets(doc: ProjectDoc, sources: CadSource[], center: (id: string) => Vec3 | null): Record<string, string> {
   const map = nodeMap(doc.nodes);
   const parts = doc.nodes.filter((n) => n.kind === 'importPart').map((n) => ({ id: n.id, words: tokens(n.name), at: center(n.id) }));

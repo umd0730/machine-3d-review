@@ -191,25 +191,27 @@ test('保存と再読込：.m3r に保存し、開き直すと同じ内容が復
   await expect(page.getByTestId('review-item-3')).toBeVisible();
 });
 
-test('CAD取込：GLB の部品階層が保たれ、構想モデルの動作を引き継げる', async ({ page }) => {
+test('CAD取込：GLB の部品階層が保たれ、仮部品の動きと指摘をCAD部品に差し替えられる', async ({ page }) => {
   await openSample(page);
   await page.getByTestId('file-menu').click();
   const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.getByTestId('import').click()]);
   await chooser.setFiles([samples('push-unit-cad.glb'), samples('stopper-bracket.stl'), samples('sensor-bracket.obj')]);
   await acceptUp(page);
   await expect(page.getByText('CADを 3 件取り込みました', { exact: true })).toBeVisible({ timeout: 30_000 });
-  // 構想の部品に動きや指摘があれば、引き継ぎの画面を続けて出す
+  // 仮部品に動きや指摘があれば、差し替え画面を続けて出す
+  await expect(page.getByTestId('cad-panel')).toContainText('仮部品をCAD部品に差し替える');
+  await expect(page.getByTestId('cad-help')).toContainText('元のCADファイルは変わりません');
   const rows = page.getByTestId('cad-row');
   await expect(page.getByTestId('cad-progress')).toHaveText('0 / 6');
   const pusher = rows.filter({ hasText: '押出しシリンダ' });
   await expect(pusher).toContainText('PUSHER_ROD_PAD');
-  await pusher.getByRole('button', { name: '「押出しシリンダ」の動きと指摘を移す' }).click();
+  await pusher.getByRole('button', { name: '「押出しシリンダ」をCAD部品に差し替える' }).click();
   await expect(page.getByTestId('cad-progress')).toHaveText('1 / 6');
   await expect(page.getByTestId('cad-done')).toContainText('押出しシリンダ');
   await page.getByTestId('cad-move-all').click();
   await expect(page.getByTestId('cad-progress')).toHaveText('6 / 6');
   await expect(page.getByTestId('cycle-time')).toContainText('2.77');
-  // 移した分だけを、1回で元に戻せる
+  // 差し替えた分だけを、1回で元に戻せる
   await page.getByTestId('undo').click();
   await expect(page.getByTestId('cad-progress')).toHaveText('1 / 6');
   await page.getByTestId('redo').click();
@@ -217,7 +219,8 @@ test('CAD取込：GLB の部品階層が保たれ、構想モデルの動作を�
 
   await page.getByTestId('cad-finish').click();
   await expect(page.getByText('PUSH_UNIT_ASSY', { exact: true })).toBeVisible();
-  // 引き継いだ構想の部品は隠し、CADの部品が動く
+  await expect(page.getByTestId('open-cad')).toHaveCount(0);
+  // 差し替えた仮部品は隠し、CAD部品が動く
   await expect(page.getByTestId('tree-pusher').getByRole('button', { name: /を表示$/ })).toHaveCount(1);
   await page.getByTestId('mode-motion').click();
   await page.getByTestId('step-4').click();
@@ -399,13 +402,19 @@ test('コマンドパレット：Ctrl+K から部品検索・明るさの切替�
   const palette = page.getByTestId('command-palette');
   await expect(palette).toBeVisible();
   const input = page.getByTestId('command-input');
-  await input.fill('明るい');
+  // 設定がないときは明るい表示で始まる
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  await input.fill('暗い');
   await page.keyboard.press('Enter');
   await expect(palette).toBeHidden();
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  // 選んだ表示は、次に開いたときも残る
+  await page.reload();
+  await expect(page.getByTestId('cycle-time')).toContainText('2.77');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await page.getByTestId('more-menu').click();
   await page.getByTestId('theme-toggle').click();
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
 });
 
 test('段ごとの工程表の表示と、パネルの折りたたみができる', async ({ page }) => {
@@ -563,6 +572,9 @@ async function importFakeStep(page: Page, boxes: { size: number; at: [number, nu
   await chooser.setFiles({ name: 'fake.stp', mimeType: 'application/octet-stream', buffer: Buffer.from('fake') });
   await acceptUp(page);
   await expect(page.getByText('「fake.stp」を取り込みました', { exact: true })).toBeVisible({ timeout: 30_000 });
+  // 動きや指摘の付いた仮部品がない通常取込では、差し替え画面や導線を出さない
+  await expect(page.getByTestId('cad-panel')).toHaveCount(0);
+  await expect(page.getByTestId('open-cad')).toHaveCount(0);
 }
 
 /** 3D 表示の中央付近で、部品の面とみなせる明るい画素の割合。 */

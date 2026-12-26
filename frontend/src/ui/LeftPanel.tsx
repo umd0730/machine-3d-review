@@ -19,6 +19,7 @@ import {
   LockClosed16Regular,
   LockOpen16Regular,
   PanelLeft20Regular,
+  QuestionCircle20Regular,
   Rename20Regular,
   Search16Regular,
   ZoomFit20Regular,
@@ -37,10 +38,13 @@ import {
   updateNode,
 } from '../app/commands';
 import { setPartsLocked, setPartsVisible } from '../app/operations';
-import { cadSources, isCad } from '../domain/cadTransfer';
+import { cadSources } from '../domain/cadTransfer';
 import { groupCandidates } from '../domain/tree';
 import type { SceneNode } from '../domain/types';
+import { manualOf } from '../manual/manuals';
+import { topicOfNode } from '../manual/resolveManual';
 import { useDocument } from '../store/documentStore';
+import { useManual } from '../store/manualStore';
 import { useUi } from '../store/uiStore';
 import { cameraApi } from '../viewport/controllers';
 import { useDock } from '../viewport/dock';
@@ -128,7 +132,7 @@ export function LeftPanel() {
     requestAnimationFrame(() => listRef.current?.querySelector(`[data-node="${selection[0]}"]`)?.scrollIntoView({ block: 'nearest' }));
   }, [selection, nodes]);
 
-  const toMove = useDocument((s) => (s.doc.nodes.some(isCad) ? cadSources(s.doc).length : 0));
+  const toMove = useDocument((s) => (s.doc.nodes.some((n) => n.kind === 'importPart') ? cadSources(s.doc).length : 0));
 
   if (!leftOpen) {
     return (
@@ -209,8 +213,11 @@ export function LeftPanel() {
       {toMove > 0 ? (
         <button type="button" data-testid="open-cad" onClick={() => useUi.getState().setModelPanel('cad')} className="focus-ring mx-3 mb-2 flex min-h-8 shrink-0 items-center gap-2 rounded-lg border border-accent-line bg-accent-soft px-2.5 py-1 text-left text-[12px] text-accent-text">
           <ArrowSwap20Regular className="h-4 w-4 shrink-0" />
-          <span className="flex-1">構想からCADへ引き継ぐ</span>
-          <span className="num">残り {toMove}</span>
+          <span className="flex-1 leading-snug">
+            <span className="inline-block">仮部品をCAD部品に</span>
+            <span className="inline-block">差し替える</span>
+          </span>
+          <span className="num shrink-0">残り {toMove}</span>
         </button>
       ) : null}
 
@@ -290,6 +297,7 @@ export function LeftPanel() {
               onDoubleClick={() => setRenaming(node.id)}
               onContextMenu={(e) => {
                 e.preventDefault();
+                e.stopPropagation();
                 if (!selection.includes(node.id)) useUi.getState().select([node.id]);
                 const x = e.clientX;
                 const y = e.clientY;
@@ -451,6 +459,14 @@ export function LeftPanel() {
               </MenuItem>
               <MenuItem icon={anyVisible ? <EyeOff16Regular /> : <Eye16Regular />} onClick={() => setPartsVisible(pickedIds, !anyVisible)}>
                 {anyVisible ? '非表示にする' : '表示する'}
+              </MenuItem>
+              <MenuDivider />
+              <MenuItem
+                data-testid="context-play-manual"
+                icon={<QuestionCircle20Regular />}
+                onClick={() => useManual.getState().show(topicOfNode(menuNode))}
+              >
+                使い方：{manualOf(topicOfNode(menuNode).id).title}
               </MenuItem>
               <MenuDivider />
               <MenuItem icon={<Delete20Regular />} onClick={deleteSelection} secondaryContent="Delete">

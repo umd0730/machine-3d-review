@@ -1,4 +1,4 @@
-// 構想の部品に付けた動き・指摘を、取り込んだCADの部品へ移すパネル。
+// 仮部品に付けた動き・指摘を、取り込んだCAD部品へ付け替えて差し替えるパネル。
 import { ArrowSwap20Regular, Checkmark16Regular, Dismiss20Regular } from '@fluentui/react-icons';
 import { useEffect, useMemo, useState } from 'react';
 import { Vector3 } from 'three';
@@ -51,7 +51,7 @@ export function CadPanel() {
   const names = useMemo(() => new Map(doc.nodes.map((n) => [n.id, n.name])), [doc.nodes]);
   const parts = useMemo(() => doc.nodes.filter((n) => n.kind === 'importPart').map((n) => ({ value: n.id, label: n.name })), [doc.nodes]);
   const rest = useMemo(() => cadSources(doc), [doc]);
-  // 元に戻すと動きが構想の部品へ戻るため、移した記録は今の文書と突き合わせる
+  // 元に戻すと動きが仮部品へ戻るため、差し替えた記録は今の文書と突き合わせる
   const done = Object.values(moved).filter((m) => names.has(m.source.id) && names.has(m.to) && !rest.some((s) => s.id === m.source.id));
   const total = done.length + rest.length;
   const targetOf = (id: string) => [picks[id], suggested[id]].find((t) => t && names.has(t)) ?? '';
@@ -66,8 +66,8 @@ export function CadPanel() {
     useCadTransfer.setState({ moved: { ...moved, ...Object.fromEntries(list.filter((s) => targetOf(s.id)).map((s) => [s.id, { source: s, to: targetOf(s.id) }])) } });
     notify(
       res.unaligned ? 'warning' : 'success',
-      `工程 ${res.actions} 件・指摘 ${res.reviews} 件を移しました`,
-      res.unaligned ? `CADの部品の向きが傾いているため、動く向きを決められない工程が ${res.unaligned} 件あります。「動作作成」で向きを確かめてください。` : '「元に戻す」で取り消せます。',
+      `工程 ${res.actions} 件・指摘 ${res.reviews} 件をCAD部品へ付け替えました`,
+      res.unaligned ? `CADの部品の向きが傾いているため、動く向きを決められない工程が ${res.unaligned} 件あります。「動作作成」で向きを確かめてください。` : '元のCADファイルは変わりません。「元に戻す」で取り消せます。',
       res.unaligned ? { timeout: 12000 } : undefined,
     );
   };
@@ -77,19 +77,19 @@ export function CadPanel() {
   };
 
   return (
-    <Dock side="left" width={left} label="構想からCADへ引き継ぐ" testId="cad-panel">
-      <PanelHead title="構想からCADへ引き継ぐ">
+    <Dock side="left" width={left} label="仮部品をCAD部品に差し替える" testId="cad-panel">
+      <PanelHead title="仮部品をCAD部品に差し替える">
         <IconBtn testId="close-cad" label="閉じる" tip="部品の一覧に戻る（続きは一覧から開けます）" onClick={() => useUi.getState().setModelPanel('tree')}>
           <Dismiss20Regular />
         </IconBtn>
       </PanelHead>
-      <p className={`-mt-1.5 px-4 pb-3 ${helpClass}`}>
+      <p className={`-mt-1.5 px-4 pb-3 ${helpClass}`} data-testid="cad-help">
         {files.length ? `${files[files.length - 1]}${files.length > 1 ? ` ほか ${files.length - 1} 件` : ''}（部品 ${parts.length}）。` : ''}
-        動きと指摘を、CADの部品へ移します。
+        元のCADファイルは変わりません。仮部品に付けた動き・指摘を本番のCAD形状へ付け替えて、そのまま動作・干渉確認できます。
       </p>
       {total ? (
         <div className="flex shrink-0 items-center gap-2.5 px-4 pb-3">
-          <div role="progressbar" aria-label="引き継ぎの進み具合" aria-valuenow={done.length} aria-valuemax={total} className="h-1.5 flex-1 overflow-hidden rounded-full bg-panel-3">
+          <div role="progressbar" aria-label="差し替えの進み具合" aria-valuenow={done.length} aria-valuemax={total} className="h-1.5 flex-1 overflow-hidden rounded-full bg-panel-3">
             <div className="h-full rounded-full bg-accent transition-[width]" style={{ width: `${(done.length / total) * 100}%` }} />
           </div>
           <span className="num text-[12px] text-text-3" data-testid="cad-progress">
@@ -111,7 +111,7 @@ export function CadPanel() {
               </button>
               <Tag tone="ok">
                 <Checkmark16Regular />
-                移した
+                差し替え済
               </Tag>
             </div>
           </li>
@@ -131,9 +131,9 @@ export function CadPanel() {
                 <ArrowSwap20Regular className="shrink-0 text-text-2" />
                 <div className="min-w-0 flex-1">
                   <SelectMenu
-                    ariaLabel={`「${s.name}」の移し先`}
+                    ariaLabel={`「${s.name}」の差し替え先`}
                     value={to}
-                    placeholder="CADの部品を選ぶ…"
+                    placeholder="CAD部品を選ぶ…"
                     options={parts}
                     onChange={(v) => {
                       useCadTransfer.setState({ picks: { ...picks, [s.id]: v } });
@@ -141,15 +141,15 @@ export function CadPanel() {
                     }}
                   />
                 </div>
-                <Btn small kind={on ? 'primary' : 'plain'} disabled={!to} aria-label={`「${s.name}」の動きと指摘を移す`} onClick={() => move([s])}>
-                  移す
+                <Btn small kind={on ? 'primary' : 'plain'} disabled={!to} aria-label={`「${s.name}」をCAD部品に差し替える`} onClick={() => move([s])}>
+                  差し替える
                 </Btn>
               </div>
             </li>
           );
         })}
         {!total ? (
-          <li className={`border-t border-line px-4 py-4 ${helpClass}`}>{parts.length ? '動きや指摘の付いた構想の部品はありません。' : 'CADがまだありません。取り込むと、ここで動きと指摘を移せます。'}</li>
+          <li className={`border-t border-line px-4 py-4 ${helpClass}`}>{parts.length ? '動きや指摘の付いた仮部品はありません。' : 'CAD部品がまだありません。取り込むと、ここで仮部品の動きと指摘を付け替えられます。'}</li>
         ) : null}
       </ul>
       <div className="flex shrink-0 flex-col gap-2 border-t border-line px-4 py-3.5">
@@ -160,15 +160,15 @@ export function CadPanel() {
         ) : rest.length ? (
           <>
             <Btn kind="primary" testId="cad-move-all" disabled={!ready.length} onClick={() => move(ready)}>
-              {ready.length < rest.length ? `移し先の決まった ${ready.length} 件をまとめて移す` : `残り ${ready.length} 件をまとめて移す`}
+              {ready.length < rest.length ? `差し替え先の決まった ${ready.length} 件をまとめて差し替える` : `残り ${ready.length} 件をまとめて差し替える`}
             </Btn>
-            <p className={`text-center ${helpClass}`}>候補は名前と位置から選んでいます。移し終えた構想の部品は自動で隠します。元に戻せます。</p>
+            <p className={`text-center ${helpClass}`}>候補は名前と位置から選んでいます。差し替えた仮部品は自動で隠します（「元に戻す」で戻せます）。</p>
           </>
         ) : (
           <>
             {concept.length ? (
               <Btn testId="cad-hide-rest" onClick={() => setPartsVisible(concept.map((n) => n.id), false)}>
-                残っている構想の部品 {concept.length} 個も隠す
+                残っている仮部品 {concept.length} 個も隠す
               </Btn>
             ) : null}
             <Btn kind="primary" testId="cad-finish" onClick={() => useUi.getState().setModelPanel('tree')}>

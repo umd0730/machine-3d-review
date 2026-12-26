@@ -7,8 +7,11 @@ import { useEffect, useState, type ReactElement } from 'react';
 import { MOUSE, Object3D, PCFShadowMap } from 'three';
 import { addReview, getAuthor, restoreReview } from '../app/commands';
 import { isResizable } from '../domain/resize';
+import { isManualStage } from '../manual/stageMode';
+import { ManualStageBridge } from '../manual/StageBridge';
 import { useAi } from '../store/aiStore';
 import { useDocument } from '../store/documentStore';
+import { useManual } from '../store/manualStore';
 import { useUi, type Tool } from '../store/uiStore';
 import { areaClass, Btn, Field, IconBtn, inputClass } from '../ui/kit';
 import { STATUS } from '../ui/reviewStatus';
@@ -72,6 +75,7 @@ function Scene() {
       <CameraBridge />
       <CaptureBridge />
       <PinProjector />
+      {isManualStage ? <ManualStageBridge /> : null}
       {hasParts && !presentation && (
         <GizmoHelper alignment="bottom-right" margin={[dock.right + 49, dock.bottom + 104]}>
           <GizmoViewport axisColors={['#f87171', '#34d399', '#60a5fa']} labelColor="#0b0b0c" />
@@ -372,6 +376,7 @@ export function ViewportPanel() {
   const { empty, mode, aiOpen } = useDockState();
   const { right, bottom } = useDock();
   const comparing = useUi((s) => s.mode === 'compare');
+  const manualOpen = useManual((s) => s.open);
   const tool = useUi((s) => s.tool);
 
   useEffect(() => {
@@ -392,10 +397,10 @@ export function ViewportPanel() {
       <ViewportBoundary>
         <Canvas
           onCreated={({ gl }) => warnOnContextLost(gl)}
-          // 比較画面で隠れている間は描画を止める。撮影は毎フレームの描画に頼らない
-          frameloop={comparing ? 'never' : 'always'}
-          shadows={{ type: PCFShadowMap }}
-          dpr={[1, 2]}
+          // 比較画面や動画マニュアル表示中で隠れている間は描画を止める。撮影は毎フレームの描画に頼らない
+          frameloop={comparing || manualOpen ? 'never' : 'always'}
+          shadows={isManualStage ? false : { type: PCFShadowMap }}
+          dpr={isManualStage ? 1 : [1, 2]}
           gl={{ antialias: true, preserveDrawingBuffer: true }}
           camera={{ position: [2150, -2350, 1950], fov: 35, near: 5, far: 200000 }}
           events={visibleOnlyEvents}

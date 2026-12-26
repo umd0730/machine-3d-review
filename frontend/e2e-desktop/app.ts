@@ -59,9 +59,9 @@ export class DesktopApp {
     const dataDir = join(localAppData, 'MachineReview');
     mkdirSync(dataDir, { recursive: true });
     writeFileSync(join(dataDir, 'mcp.json'), JSON.stringify({ enabled: true, port: mcpPort, token: TOKEN }));
-    // テストのたびに GitHub へ新しいバージョンを問い合わせない
+    // テストのたびに GitHub へ新しいバージョンを問い合わせない。はじめて起動したときの案内も出さない
     const settings = join(dataDir, 'settings.json');
-    if (!existsSync(settings)) writeFileSync(settings, JSON.stringify({ updateCheck: false }));
+    if (!existsSync(settings)) writeFileSync(settings, JSON.stringify({ updateCheck: false, manualIntro: true }));
 
     const child = spawn(EXE, { env: { ...process.env, LOCALAPPDATA: localAppData, MACHINE_REVIEW_E2E_PORT: String(debugPort) }, stdio: ['ignore', 'pipe', 'pipe'] });
     let output = '';

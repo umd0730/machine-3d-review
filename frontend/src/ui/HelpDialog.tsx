@@ -62,6 +62,7 @@ const GROUPS: { title: string; items: [string, string[]][] }[] = [
       ['元に戻す', ['Ctrl', 'Z']],
       ['やり直し', ['Ctrl', 'Y']],
       ['機能・部品を探す', ['Ctrl', 'K']],
+      ['その場所の使い方を動画で見る', ['右クリック']],
     ],
   },
 ];

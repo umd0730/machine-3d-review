@@ -23,8 +23,10 @@ import { useAutoCheck } from './app/reviewCheck';
 import { checkForUpdate } from './app/updateCheck';
 import { backend } from './backend';
 import { startMcpHost } from './mcp/host';
+import { isManualStage } from './manual/stageMode';
 import { useCompare } from './store/compareStore';
 import { isDirty, useDocument } from './store/documentStore';
+import { useManual } from './store/manualStore';
 import { useUi } from './store/uiStore';
 import { makeTheme } from './theme/theme';
 import { ActionPanel } from './ui/ActionPanel';
@@ -37,6 +39,9 @@ import { Header } from './ui/Header';
 import { ComparePanel } from './ui/ComparePanel';
 import { HelpDialog } from './ui/HelpDialog';
 import { LeftPanel } from './ui/LeftPanel';
+import { ManualContextMenu } from './ui/ManualContextMenu';
+import { ManualDialog } from './ui/ManualDialog';
+import { ManualIntro } from './ui/ManualIntro';
 import { PlayBar, PresentationBar } from './ui/PlayBar';
 import { PropertiesPanel } from './ui/PropertiesPanel';
 import { ReviewPanel } from './ui/ReviewPanel';
@@ -55,8 +60,9 @@ function isTyping(e: KeyboardEvent) {
 
 function useShortcuts() {
   useEffect(() => {
+    if (isManualStage) return;
     const onKey = (e: KeyboardEvent) => {
-      if (useUi.getState().settingsOpen || useUi.getState().helpOpen) return;
+      if (useUi.getState().settingsOpen || useUi.getState().helpOpen || useManual.getState().open || useManual.getState().introOpen) return;
       const ctrl = e.ctrlKey || e.metaKey;
       const k = e.key.toLowerCase();
       const ui = useUi.getState();
@@ -232,7 +238,8 @@ export default function App() {
     document.documentElement.dataset.theme = theme;
   }, [theme]);
   useEffect(() => {
-    startup();
+    if (isManualStage) return;
+    void startup().then(() => useManual.getState().offerIntro());
     void checkForUpdate();
     const stop = startRecoveryTimer();
     const stopAutoSave = startAutoSave(() => void save(false));
@@ -258,11 +265,18 @@ export default function App() {
         <ViewportPanel />
         {presentation ? comparing ? <ComparePanel /> : <PresentationBar /> : <Workspace />}
       </div>
-      <SettingsDialog />
-      <HelpDialog />
-      <CommandPalette />
-      <NotifyHost />
-      <ConfirmHost />
+      {isManualStage ? null : (
+        <>
+          <SettingsDialog />
+          <HelpDialog />
+          <CommandPalette />
+          <ManualDialog />
+          <ManualContextMenu />
+          <ManualIntro />
+          <NotifyHost />
+          <ConfirmHost />
+        </>
+      )}
     </FluentProvider>
   );
 }

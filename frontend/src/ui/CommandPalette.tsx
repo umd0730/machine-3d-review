@@ -1,6 +1,7 @@
 // Ctrl+K / ⌘K コマンドパレット：部品検索・部品追加・モード切替・操作の即時実行。
 import {
   ArrowImport20Regular,
+  ArrowSwap20Regular,
   Comment20Regular,
   Cube20Regular,
   DocumentAdd20Regular,
@@ -8,6 +9,7 @@ import {
   FolderOpen20Regular,
   Keyboard20Regular,
   Play20Regular,
+  QuestionCircle20Regular,
   Save20Regular,
   SquareMultiple20Regular,
   Search20Regular,
@@ -22,11 +24,14 @@ import {
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { addNode, importModels, newProject, openProject, save, startComment, togglePlay } from '../app/commands';
 import { openProposal } from '../app/proposalCommands';
+import { cadSources } from '../domain/cadTransfer';
 import { ADD_GROUPS, KIND_INFO } from '../domain/factory';
 import { proposalLabel } from '../domain/proposals';
+import { MANUALS } from '../manual/manuals';
 import { compareView } from '../viewport/CompareCanvas';
 import { useAi } from '../store/aiStore';
 import { useDocument } from '../store/documentStore';
+import { useManual } from '../store/manualStore';
 import { useUi } from '../store/uiStore';
 import { cameraApi } from '../viewport/controllers';
 import { KIND_ICON } from './kindIcons';
@@ -45,9 +50,11 @@ interface CommandEntry {
 const ADDABLE = ADD_GROUPS.flatMap((g) => g.kinds);
 
 function CommandPaletteDialog() {
-  const nodes = useDocument((s) => s.doc.nodes);
-  const proposals = useDocument((s) => s.doc.proposals);
-  const activeId = useDocument((s) => s.doc.activeProposalId);
+  const doc = useDocument((s) => s.doc);
+  const nodes = doc.nodes;
+  const proposals = doc.proposals;
+  const activeId = doc.activeProposalId;
+  const toMove = doc.nodes.some((n) => n.kind === 'importPart') ? cadSources(doc).length : 0;
   const comparing = useUi((s) => s.mode === 'compare');
   const theme = useUi((s) => s.theme);
   const playing = useUi((s) => s.playing);
@@ -97,6 +104,21 @@ function CommandPaletteDialog() {
         icon: KIND_ICON[k],
         run: () => addNode(k),
       })),
+      ...(!comparing && toMove > 0
+        ? [
+            {
+              id: 'cad-replace',
+              group: '部品',
+              label: '仮部品をCAD部品に差し替える',
+              hint: `残り ${toMove}`,
+              icon: <ArrowSwap20Regular />,
+              run: () => {
+                ui.setMode('model');
+                ui.setModelPanel('cad');
+              },
+            },
+          ]
+        : []),
       // 比較画面では部品を選んでも画面に出ない
       ...(comparing ? [] : nodes).map((n) => ({
         id: `node-${n.id}`,
@@ -112,6 +134,14 @@ function CommandPaletteDialog() {
       { id: 'import', group: 'ファイル・表示', label: 'CADを取り込む（STEP・GLB・STL・OBJ）', shortcut: 'Ctrl+I', icon: <ArrowImport20Regular />, run: () => importModels() },
       { id: 'settings', group: 'ファイル・表示', label: '設定（明るさ・自動保存・自分の名前・外部AIとの接続）', icon: <Settings20Regular />, run: () => ui.setSettingsOpen(true) },
       { id: 'help', group: 'ファイル・表示', label: '操作とショートカット', icon: <Keyboard20Regular />, run: () => ui.setHelpOpen(true) },
+      { id: 'manuals', group: '使い方', label: 'マニュアル一覧', icon: <QuestionCircle20Regular />, run: () => useManual.getState().show(null) },
+      ...MANUALS.map((m) => ({
+        id: `manual-${m.id}`,
+        group: '使い方',
+        label: m.title,
+        icon: <QuestionCircle20Regular />,
+        run: () => useManual.getState().show({ id: m.id }),
+      })),
       { id: 'save', group: 'ファイル・表示', label: '保存', shortcut: 'Ctrl+S', icon: <Save20Regular />, run: () => save(false) },
       { id: 'open', group: 'ファイル・表示', label: 'ファイルを開く…', shortcut: 'Ctrl+O', icon: <FolderOpen20Regular />, run: () => openProject() },
       { id: 'new', group: 'ファイル・表示', label: '新しい装置', shortcut: 'Ctrl+N', icon: <DocumentAdd20Regular />, run: () => newProject(false) },
@@ -124,7 +154,7 @@ function CommandPaletteDialog() {
       },
       { id: 'present', group: 'ファイル・表示', label: '見せる（3Dだけを映す）', shortcut: 'F11', icon: <SlidePlay20Regular />, run: () => ui.setPresentation(true) },
     ];
-  }, [nodes, theme, playing, proposals, activeId, comparing]);
+  }, [nodes, theme, playing, proposals, activeId, comparing, toMove]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
