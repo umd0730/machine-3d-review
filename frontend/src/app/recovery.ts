@@ -32,9 +32,14 @@ export async function clearOwnRecovery(): Promise<void> {
   }
 }
 
-/** 保存で復旧データが消えたことを記録し、保存中に続けた編集を次の機会に書き直せるようにする。 */
+/**
+ * 保存で復旧データが消えたことを記録し、保存中に続けた編集を次の機会に書き直せるようにする。
+ * 定期の書き込みが保存と重なると、保存で消えた後に復旧データができ、次の起動で復元を尋ねてしまう。
+ * 未保存の変更がなければ、もう一度消しておく。
+ */
 export function forgetRecovery() {
   lastWritten = null;
+  if (!isDirty(useDocument.getState())) void clearOwnRecovery();
 }
 
 /** 終了処理の間、復旧データを書き直さないようにする。 */

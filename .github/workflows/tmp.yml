@@ -90,7 +90,7 @@ jobs:
           # 最初のファイル選択画面は開くまで数十秒かかるため、アプリの起動と並行して一度開いておく
           Start-Process -NoNewWindow bin/winctl.exe warm
           cd frontend
-          node node_modules/@playwright/test/cli.js test --config playwright.desktop.config.ts -g CAD --repeat-each=3
+          node node_modules/@playwright/test/cli.js test --config playwright.desktop.config.ts --repeat-each=2
       - name: 失敗時の画面を保存
         if: failure()
         continue-on-error: true

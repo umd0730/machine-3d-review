@@ -62,3 +62,25 @@ it('変更を元に戻して未変更になったら復旧データを消し、�
   await vi.advanceTimersByTimeAsync(20_000);
   expect(calls).toEqual(['write', 'written', 'discard', 'write']);
 });
+
+it('復旧データの書き込みが保存と重なっても、保存した後に残さない', async () => {
+  edit('a');
+  vi.advanceTimersByTime(20_000);
+  useDocument.getState().markSaved(useDocument.getState().doc, 'a.m3r');
+  mod.forgetRecovery();
+  finishWrite!();
+  await vi.advanceTimersByTimeAsync(0);
+  expect(calls).toEqual(['write', 'written', 'discard']);
+});
+
+it('保存中に続けた編集があれば、復旧データを消さずに書き直す', async () => {
+  edit('a');
+  vi.advanceTimersByTime(20_000);
+  finishWrite!();
+  const saved = useDocument.getState().doc;
+  edit('b');
+  useDocument.getState().markSaved(saved, 'a.m3r');
+  mod.forgetRecovery();
+  await vi.advanceTimersByTimeAsync(20_000);
+  expect(calls).toEqual(['write', 'written', 'write']);
+});
