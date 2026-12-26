@@ -78,7 +78,7 @@ describe('案の分岐と切替', () => {
 describe('案の保存形式', () => {
   const raw = (doc: ProjectDoc) => JSON.parse(serializeProject(doc));
 
-  it('案が1つなら v2、2つ以上なら、案を知らない版で開けないよう v3 で保存する', () => {
+  it('案が1つなら v2、2つ以上なら、案に対応していないバージョンで開けないよう v3 で保存する', () => {
     const doc = createSampleProject();
     expect(raw(doc).version).toBe(2);
     const two = branchProposal(doc, 'B');

@@ -59,7 +59,7 @@ export function splitAiText(text: string): AiTextParts {
   const objs: string[] = [];
   for (const b of blocks) {
     if (b.includes(RESULT_FORMAT)) {
-      // 後の版ほど新しいとみなす（やり取りをまとめて貼り付けた場合）
+      // 後に書かれたものほど新しいとみなす（やり取りをまとめて貼り付けた場合）
       const body = b.slice(b.indexOf('{'), b.lastIndexOf('}') + 1);
       if (body) json = body;
       const rest = b.slice(b.lastIndexOf('}') + 1);

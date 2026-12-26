@@ -6,21 +6,24 @@ import {
   BufferGeometry,
   Color,
   Euler,
+  Matrix3,
   Matrix4,
   Mesh,
   MathUtils,
   Object3D,
   Quaternion,
   Vector3,
+  Texture,
   type Material,
 } from 'three';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { GLTFLoader, type GLTFParser } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { OBJLoader } from 'three/examples/jsm/loaders/OBJLoader.js';
 import { STLLoader } from 'three/examples/jsm/loaders/STLLoader.js';
 import { Y_UP_TO_Z_UP } from '../domain/migrate';
 import type { AssetRef, Transform } from '../domain/types';
-import { collapseInvalidTriangles } from './invalidVertices';
-import { repairShading } from './shading';
+import { copyArrays, toGeometry } from './geometry';
+import { collapseInvalidTriangles, repairShading, transformMesh, triangleCount as trianglesOf } from './meshArrays';
+import type { StepModel, StepNode } from './step/shape';
 
 export interface ImportedMesh {
   geometry: BufferGeometry;
@@ -111,13 +114,14 @@ function fromObject3D(root: Object3D, unitScale: number, rootName: string, up = 
     let childIndex = 0;
     if ((obj as Mesh).isMesh) {
       const mesh = obj as Mesh;
-      const g = mesh.geometry.clone();
-      g.applyMatrix4(invFrame.clone().multiply(world));
-      const invalid = collapseInvalidTriangles(g);
+      const m = copyArrays(mesh.geometry);
+      const toFrame = invFrame.clone().multiply(world);
+      transformMesh(m, toFrame.elements, new Matrix3().getNormalMatrix(toFrame).elements);
+      const invalid = collapseInvalidTriangles(m);
       invalidTriangles += invalid;
-      repairShading(g);
-      triangleCount += (g.index ? g.index.count : g.attributes.position.count) / 3 - (g.attributes.position.count ? invalid : 0);
-      meshes.push({ geometry: g, color: materialColor(mesh.material) });
+      repairShading(m);
+      triangleCount += trianglesOf(m) - (m.position.length ? invalid : 0);
+      meshes.push({ geometry: toGeometry(m.position, m.normal!, m.index), color: materialColor(mesh.material) });
     }
     for (const child of obj.children) {
       // 子メッシュのうち、名前がなく子を持たないものは親部品の形状にまとめる（OBJ の小分割など）
@@ -167,121 +171,49 @@ function fromObject3D(root: Object3D, unitScale: number, rootName: string, up = 
   return { root: rootPart, parts, partCount: parts.size, triangleCount, invalidTriangles };
 }
 
-interface OcctMesh {
-  name?: string;
-  color?: [number, number, number];
-  attributes: { position: { array: number[] }; normal?: { array: number[] } };
-  index: { array: number[] };
-  /** 面ごとの三角形の範囲（last を含む）と色 */
-  brep_faces?: { first: number; last: number; color: [number, number, number] | null }[];
-}
-interface OcctNode {
-  name?: string;
-  meshes: number[];
-  children: OcctNode[];
-}
-interface OcctResult {
-  success: boolean;
-  root: OcctNode;
-  meshes: OcctMesh[];
-}
-
-let stepWorker: Worker | null = null;
-let stepSeq = 0;
-const stepWaiters = new Map<number, { resolve: (r: OcctResult) => void; reject: (e: Error) => void }>();
-
-function readStep(buffer: ArrayBuffer): Promise<OcctResult> {
-  if (!stepWorker) {
-    stepWorker = new Worker(new URL('occt/step-worker.js', new URL(import.meta.env.BASE_URL, location.href)));
-    stepWorker.onmessage = (ev: MessageEvent<{ id: number; result?: OcctResult; error?: string }>) => {
-      const w = stepWaiters.get(ev.data.id);
-      if (!w) return;
-      stepWaiters.delete(ev.data.id);
-      if (ev.data.error || !ev.data.result) w.reject(new Error(ev.data.error ?? 'STEP の読込に失敗しました'));
-      else w.resolve(ev.data.result);
-    };
-    stepWorker.onerror = (e) => {
-      for (const w of stepWaiters.values()) w.reject(new Error(`STEP 読込部品を起動できません：${e.message}`));
-      stepWaiters.clear();
-      stepWorker = null;
-    };
-  }
-  const id = ++stepSeq;
-  return new Promise((resolve, reject) => {
-    stepWaiters.set(id, { resolve, reject });
-    stepWorker!.postMessage({ id, buffer }, [buffer]);
-  });
-}
-
-const occtHex = (c: [number, number, number] | null | undefined) => (c ? toHex(new Color(c[0], c[1], c[2])) : null);
-
-/** 面ごとに色が違う形状を、色ごとの形状に分ける（頂点は共有する）。色指定のない面の色は baseColor。 */
-function splitByFaceColor(g: BufferGeometry, faces: OcctMesh['brep_faces'], baseColor: string | null): ImportedMesh[] {
-  if (!faces?.some((f) => f.color)) return [{ geometry: g, color: baseColor }];
-  const index = g.index!;
-  const colors = new Array<string | null>(index.count / 3).fill(baseColor);
-  for (const f of faces) if (f.color) colors.fill(occtHex(f.color), f.first, f.last + 1);
-  const groups = new Map<string | null, number[]>();
-  colors.forEach((color, t) => {
-    let list = groups.get(color);
-    if (!list) groups.set(color, (list = []));
-    list.push(index.getX(t * 3), index.getX(t * 3 + 1), index.getX(t * 3 + 2));
-  });
-  return [...groups].map(([color, idx]) => {
-    const part = new BufferGeometry();
-    part.setAttribute('position', g.attributes.position);
-    part.setAttribute('normal', g.attributes.normal);
-    part.setIndex(idx);
-    return { geometry: part, color };
-  });
-}
-
-export function fromOcct(res: OcctResult, unitScale: number, rootName: string): ImportedModel {
-  if (!res.success) throw new Error('STEP ファイルを解析できませんでした（形式が壊れているか、対応していない内容です）');
+/** STEP の読込結果（Worker で仕上げた形状）から部品階層を作る。 */
+export function fromStep({ root: rootNode, shapes }: StepModel, rootName: string): ImportedModel {
   const parts = new Map<string, ImportedPart>();
   let triangleCount = 0;
   let invalidTriangles = 0;
   const identity: Transform = { position: [0, 0, 0], rotation: [0, 0, 0] };
 
-  const build = (n: OcctNode, path: string): ImportedPart | null => {
-    const meshes: ImportedMesh[] = n.meshes.flatMap((mi) => {
-      const m = res.meshes[mi];
-      const g = new BufferGeometry();
-      const pos = new Float32Array(m.attributes.position.array);
-      if (unitScale !== 1) for (let i = 0; i < pos.length; i++) pos[i] *= unitScale;
-      g.setAttribute('position', new BufferAttribute(pos, 3));
-      if (m.attributes.normal) g.setAttribute('normal', new BufferAttribute(new Float32Array(m.attributes.normal.array), 3));
-      const idx = m.index.array;
-      g.setIndex(new BufferAttribute(pos.length / 3 > 65535 ? new Uint32Array(idx) : new Uint16Array(idx), 1));
-      const invalid = collapseInvalidTriangles(g);
-      invalidTriangles += invalid;
-      repairShading(g);
-      triangleCount += idx.length / 3 - invalid;
-      const split = splitByFaceColor(g, m.brep_faces, occtHex(m.color));
-      // 部品が1つの形状なら、色指定のない面は部品の色に従わせ、画面で色を変えられるようにする
-      if (n.meshes.length === 1 && split.length > 1) for (const s of split) if (s.color === occtHex(m.color)) s.color = null;
-      return split;
+  const build = (n: StepNode, path: string): ImportedPart | null => {
+    const own = n.meshes.map((i) => shapes[i]).sort((a, b) => a.kind - b.kind);
+    const only = own.length === 1 ? own[0] : undefined;
+    const meshes = own.flatMap((s): ImportedMesh[] => {
+      invalidTriangles += s.invalid;
+      triangleCount += s.triangles;
+      const position = new BufferAttribute(s.position, 3);
+      const normal = new BufferAttribute(s.normal, 3);
+      return s.groups.map(({ color, index }) => {
+        const geometry = new BufferGeometry();
+        geometry.setAttribute('position', position);
+        geometry.setAttribute('normal', normal);
+        geometry.setIndex(new BufferAttribute(index, 1));
+        // 部品が1つの形状なら、色指定のない面は部品の色に従わせ、画面で色を変えられるようにする
+        return { geometry, color: only && s.groups.length > 1 && color === s.color ? null : color };
+      });
     });
     const children: ImportedPart[] = [];
     n.children.forEach((c, i) => {
       const p = build(c, `${path}/${i}`);
       if (p) children.push(p);
     });
-    // メッシュが1つだけの葉ノードで名前がないものは、メッシュ名を部品名に使う
     if (meshes.length === 0 && children.length === 0) return null;
-    const meshName = n.meshes.length === 1 ? res.meshes[n.meshes[0]].name : undefined;
     const part: ImportedPart = {
       path,
-      name: n.name || meshName || `部品 ${path.split('/').pop()}`,
+      // メッシュが1つだけの葉ノードで名前がないものは、メッシュ名を部品名に使う
+      name: n.name || only?.name || `部品 ${path.split('/').pop()}`,
       transform: identity,
       meshes,
-      color: meshes.length > 1 && n.meshes.length === 1 ? occtHex(res.meshes[n.meshes[0]].color) : undefined,
+      color: only && meshes.length > 1 ? only.color : undefined,
       children,
     };
     parts.set(path, part);
     return part;
   };
-  const root = build(res.root, '0');
+  const root = build(rootNode, '0');
   if (!root) throw new Error('STEP ファイルに形状が含まれていません');
   root.name = rootName;
   return { root, parts, partCount: parts.size, triangleCount, invalidTriangles };
@@ -311,16 +243,29 @@ function refuseExternal(json: { buffers?: { uri?: unknown }[]; images?: { uri?: 
   throw new ImportRefused('インターネットなど外部の場所にあるデータを参照しているため、接続せずに取込を中止しました。元のCADソフトなどで、形状と画像をすべて含む GLB に変換してから取り込んでください');
 }
 
-export async function parseModel(buffer: ArrayBuffer, format: AssetRef['format'], unitScale: number, rootName: string): Promise<ImportedModel> {
+/** 表示に使わない画像と動作を読まない（画像の展開は、形状の読込より長くかかることがある）。 */
+const shapesOnly = (parser: GLTFParser) => ({
+  name: 'MACHINE_REVIEW_shapes_only',
+  beforeRoot: () => {
+    delete (parser.json as { animations?: unknown }).animations;
+    return null;
+  },
+  loadTexture: () => Promise.resolve(new Texture()),
+});
+
+/** 三角形の集まりとして書かれた形式。STEP は曲面で書かれているため、別に読む（step/）。 */
+export type MeshFormat = Exclude<AssetRef['format'], 'step'>;
+
+export async function parseModel(buffer: ArrayBuffer, format: MeshFormat, unitScale: number, rootName: string): Promise<ImportedModel> {
   switch (format) {
-    case 'step':
-      return fromOcct(await readStep(buffer), unitScale, rootName);
     case 'glb':
     case 'gltf': {
-      const loader = new GLTFLoader().register((parser) => {
-        refuseExternal(parser.json);
-        return { name: 'refuse-external' };
-      });
+      const loader = new GLTFLoader()
+        .register((parser) => {
+          refuseExternal(parser.json);
+          return { name: 'refuse-external' };
+        })
+        .register(shapesOnly);
       const gltf = await loader.parseAsync(buffer, '').catch((e: unknown) => {
         if (e instanceof ImportRefused) throw e;
         throw new Error(

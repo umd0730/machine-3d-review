@@ -54,7 +54,8 @@ go vet ./internal/... && go test ./internal/...
 | `frontend/src/mcp/` | MCP ツールの定義・処理、AIクライアントごとの接続設定生成、直接操作の指示文生成 |
 | `frontend/src/viewport/` | 3D表示（React Three Fiber）、ギズモ、面合わせと密着の表示、動作とロボット位置のガイド、コメントピン、撮影、配置計算、案を並べる描画 |
 | `frontend/src/ui/`, `frontend/src/app/` | 画面部品と操作コマンド・レビューと比較の干渉確認・自動保存・自動復旧タイマー |
-| `frontend/src/importers/` | CAD取込（STEP は Web Worker で読み込み） |
+| `frontend/src/importers/` | CAD取込。STEP は `step/` で複数の Web Worker に分けて読む。ほかの形式は、1MB以上なら Web Worker、小さければその場で読む |
+| `frontend/occt/` | STEP 読込部品（WebAssembly）のビルド済みファイルと、作り直すためのソース・手順 |
 | `frontend/src/backend/` | デスクトップ版／ブラウザ版のバックエンド抽象化 |
 | `samples/` | 試用・確認用のサンプル CAD ファイル |
 | `promo/` | 紹介動画と README 先頭ループ画像の生成スクリプト群 |
@@ -71,10 +72,10 @@ assets/<sha256先頭16桁>.<拡張子>    取り込んだCADファイル（内�
 ```
 
 - 保存時は一時ファイルに書き込んでから原子的置換を行います。途中で失敗しても元のファイルは壊れません。
-- 置き換え前のファイルは `<ファイル名>.m3r.bak` として1世代残します。自動保存で書いた版では `.bak` を置き換えず、利用者が最後に保存した（または開いた）版を保ちます（`internal/project/tracker.go`）。
+- 置き換え前のファイルは `<ファイル名>.m3r.bak` として1世代残します。自動保存した内容では `.bak` を置き換えず、利用者が最後に保存した（または開いた）ときの内容を保ちます（`internal/project/tracker.go`）。
 - 自動保存（`ProjectService.AutoSave`）は、最後に開いた・保存したときから更新日時か大きさが変わったファイルを上書きせず、エラーを返します。画面側の間隔・再試行・保存の催促は `frontend/src/app/autoSave.ts` にあります。ブラウザ版は保存がダウンロードになるため、自動保存に対応しません。
 - **案（分岐）**：編集中の案の内容は、これまでと同じく文書の直下（`meta.stage`・`nodes`・`scenario`・`reviews`）に置きます。他の案は `proposals[].content` に同じ形で持ち、編集中の案（`activeProposalId`）の `content` は `null` です。`assets` は全案で共有します。
-- **`version`**：案が1つなら `2`、2つ以上なら `3` で保存します。案を知らない版が、他の案を捨てて上書き保存するのを防ぐためです。案を持たない以前のファイルは「最初の案」として開きます。
+- **`version`**：案が1つなら `2`、2つ以上なら `3` で保存します。案に対応していないバージョンが、他の案を捨てて上書き保存するのを防ぐためです。案を持たない以前のファイルは「最初の案」として開きます。
 - 壊れた案があれば、その案だけを除いて警告し、残りを開きます。元のファイルは上書き保存時に `.m3r.bak` へ残ります。
 - `project.json` の上限は 64 MiB です。超える場合は、開けないファイルを作らないよう保存を中止します。
 - 読込時は形式・サイズ・パスを検査し、欠けた項目は補正して開きます（補正内容は画面に表示）。
@@ -98,7 +99,7 @@ assets/<sha256先頭16桁>.<拡張子>    取り込んだCADファイル（内�
 
 ### 干渉と指摘の対応付け
 
-ファイル形式を変えないため、干渉の「問題なし」と、干渉から作った指摘は、`reviews` の1件として保存し、本文の最後に `［干渉の確認：<部品ID>|<部品ID>］`・`［干渉の指摘：…］` の目印を付けます（`frontend/src/domain/hits.ts`）。画面とAIへの指示文では目印を隠します。以前の版のアプリで開くと、目印は本文の一部として見えます。
+ファイル形式を変えないため、干渉の「問題なし」と、干渉から作った指摘は、`reviews` の1件として保存し、本文の最後に `［干渉の確認：<部品ID>|<部品ID>］`・`［干渉の指摘：…］` の目印を付けます（`frontend/src/domain/hits.ts`）。画面とAIへの指示文では目印を隠します。以前のバージョンのアプリで開くと、目印は本文の一部として見えます。
 
 ## 画面の構成
 
@@ -108,7 +109,7 @@ assets/<sha256先頭16桁>.<拡張子>    取り込んだCADファイル（内�
 
 ## 拡張の受け口
 
-- **AIによるモデル生成・更新**：`frontend/src/ai/result.ts` の `buildAiPlan` が、AIの変更データ（`machine-review-ai-result` 形式）を検査して文書へ反映します。API 等で直接つなぐ場合も同じ形式を利用できます。指示文の正は `frontend/src/ai/prompt.ts` です。直接操作（MCP）の指示文は `frontend/src/mcp/prompt.ts` で作り、依頼の内容の部分は共通です。ツールの名前や使い方を変えたときは、こちらも見直してください。
+- **AIによるモデル生成・更新**：`frontend/src/ai/result.ts` の `buildAiPlan` が、AIの変更データ（`machine-review-ai-result` 形式）を検査して文書へ反映します。API 等で直接つなぐ場合も同じ形式を利用できます。指示文を変えるときは `frontend/src/ai/prompt.ts` を直します。直接操作（MCP）の指示文は `frontend/src/mcp/prompt.ts` で作り、依頼の内容の部分は共通です。ツールの名前や使い方を変えたときは、こちらも見直してください。
 - **MCP ツールの追加**：`frontend/src/mcp/tools/` に名前・説明・入力スキーマ・処理を1件追加すると、起動時に Go 側へ自動登録されます（Go 側の変更は不要）。文書を変更するツールは `editTool` で作ると、`revision` 照合・履歴登録・画面通知が共通で付きます。
 - **接続する AI クライアントの追加**：`frontend/src/mcp/clients.ts` の一覧に追加します。
 - **干渉確認**：計算は `frontend/src/domain/interference.ts`、形状の取り出しと時間の上限は `frontend/src/viewport/interferenceCheck.ts` にあり、レビュー・案の比較・MCP ツールが同じ計算を使います。結果は文書に保存せず、形・配置・表示・動きが変わると調べ直します（`frontend/src/app/checkKey.ts`）。
@@ -119,7 +120,8 @@ assets/<sha256先頭16桁>.<拡張子>    取り込んだCADファイル（内�
 - **アプリアイコン**：元データは `build/appicon.svg` です。変更した場合は 1024×1024 の `build/appicon.png` を書き出し、`wails3 task common:generate:icons` で `build/windows/icon.ico` を再生成します。画面左上のロゴとファビコンは `frontend/public/appicon.svg` を使うため、同じ内容に揃えてください。
 - **サンプル CAD**：`samples/` 内のサンプル CAD（`rotary-assembly_animated.glb` を除く生成物）は `node frontend/scripts/make-samples.mjs` で再生成できます。
 - **紹介動画とループ画像**：生成手順・構成・編集箇所は [promo/README.md](../promo/README.md) を参照してください。
-- **同梱ファイル（STEP 読込・ライセンス）**：`frontend/scripts/copy-vendor.mjs`（`predev` / `prebuild` / `prebuild:dev` で自動実行）が、`occt-import-js` の WebAssembly とライセンスファイルを `frontend/public/occt/` へ、`geist`・`occt-import-js`・OCCT のライセンス全文を `frontend/public/licenses/` へ複製します。
+- **同梱ファイル（STEP 読込・ライセンス）**：`frontend/scripts/copy-vendor.mjs`（`predev` / `prebuild` / `prebuild:dev` で自動実行）が、STEP 読込部品（`frontend/occt/prebuilt/`）を `frontend/public/occt/` へ、`geist`・`occt-import-js`・OCCT のライセンス全文を `frontend/public/licenses/` へ複製します。
+- **STEP 読込部品の更新**：ふだんの開発・CI・リリースでは、リポジトリに入っているビルド済みファイルを使います。OCCT の更新や入口の変更で作り直すときだけ Docker が必要です。手順と確認方法は [frontend/occt/README.md](../frontend/occt/README.md) を参照してください。
 
 ## CI/CD とリリース手順（GitHub Actions）
 

@@ -1,12 +1,13 @@
 // @ts-expect-error Node の型定義は入れていない（テストの実行環境は Node）
 import { readFileSync } from 'node:fs';
-// @ts-expect-error Node の型定義は入れていない（テストの実行環境は Node）
-import { createRequire } from 'node:module';
 import { BoxGeometry, Vector3, type BufferGeometry } from 'three';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { transformMatrix } from '../domain/pose';
 import { nodesFromModel } from './assetStore';
-import { fromOcct, parseModel, type ImportedModel } from './loadModel';
+import { fromStep, parseModel, type ImportedModel } from './loadModel';
+import { ignoreCurveColors } from './step/colors';
+import { finishShape } from './step/shape';
+import { readStepForTest } from './step/testing';
 
 const encode = (s: string) => new TextEncoder().encode(s).buffer as ArrayBuffer;
 const geometries = (m: ImportedModel) => [...m.parts.values()].flatMap((p) => p.meshes.map((x) => x.geometry));
@@ -107,13 +108,8 @@ describe('取り込んだ形状が真っ黒にならない', () => {
 });
 
 describe('STEP の色', () => {
-  const require = createRequire(import.meta.url);
-  type Occt = { ReadFile: (format: 'step', data: Uint8Array, params: null) => Parameters<typeof fromOcct>[0] };
-  const load = async (path: string) => {
-    const occt = await (require('occt-import-js') as () => Promise<Occt>)();
-    const data = readFileSync(new URL(`../../node_modules/occt-import-js/test/testfiles/${path}`, import.meta.url));
-    return fromOcct(occt.ReadFile('step', new Uint8Array(data), null), 1, 'box');
-  };
+  const load = async (path: string) =>
+    fromStep(await readStepForTest(readFileSync(new URL(`../../node_modules/occt-import-js/test/testfiles/${path}`, import.meta.url))), 'box');
 
   it('面ごとの色を保ち、色指定のない面は部品の色に従う', async () => {
     const model = await load('cube-fcstd/cube.step');
@@ -145,13 +141,22 @@ describe('STEP の色', () => {
 });
 
 describe('壊れた座標', () => {
-  const mesh = (positions: number[], faces: { first: number; last: number; color: [number, number, number] | null }[] = []) => ({
-    name: '', color: [0.5, 0.5, 0.5] as [number, number, number], attributes: { position: { array: positions } },
-    index: { array: [0, 1, 2, 3, 4, 5, 6, 7, 8] }, brep_faces: faces,
-  });
+  /** 三角形3つの形状。redFace は、赤い面の三角形の番号。 */
+  const mesh = (positions: number[], redFace?: number) =>
+    finishShape(
+      {
+        kind: 0,
+        name: '',
+        color: [0.5, 0.5, 0.5],
+        position: new Float32Array(positions),
+        normal: new Float32Array(positions.length),
+        index: new Uint32Array([0, 1, 2, 3, 4, 5, 6, 7, 8]),
+        ...(redFace === undefined ? {} : { faceRanges: new Uint32Array([redFace, redFace + 1]), faceColors: new Float64Array([1, 0, 0]) }),
+      },
+      1,
+    );
   const tri = (z: number) => [0, 0, z, 9, 0, z, 0, 9, z];
-  const load = (m: ReturnType<typeof mesh>) =>
-    fromOcct({ success: true, meshes: [m], root: { name: '', meshes: [0], children: [] } } as Parameters<typeof fromOcct>[0], 1, 'a.stp');
+  const load = (shape: ReturnType<typeof mesh>) => fromStep({ root: { name: '', meshes: [0], children: [] }, shapes: [shape] }, 'a.stp');
 
   it.each([NaN, 1e100, Infinity])('%s を含む三角形だけを除き、外形を計算できる', (v) => {
     const m = load(mesh([v, ...tri(0).slice(1), ...tri(1), ...tri(2)]));
@@ -161,7 +166,7 @@ describe('壊れた座標', () => {
     expect([g.boundingBox!.min.toArray(), g.boundingBox!.max.toArray()]).toEqual([[0, 0, 0], [9, 9, 2]]);
   });
   it('除いた三角形があっても、後ろの面の色がずれない', () => {
-    const m = load(mesh([NaN, ...tri(0).slice(1), ...tri(1), ...tri(2)], [{ first: 2, last: 2, color: [1, 0, 0] }]));
+    const m = load(mesh([NaN, ...tri(0).slice(1), ...tri(1), ...tri(2)], 2));
     const red = [...m.parts.values()].flatMap((p) => p.meshes).find((x) => x.color === '#ff0000')!;
     expect(red.geometry.attributes.position.getZ(red.geometry.index!.getX(0))).toBe(2);
   });
@@ -171,25 +176,16 @@ describe('壊れた座標', () => {
 });
 
 describe('稜線の色だけが黒い STEP', () => {
-  const ignoreCurveColors = () => {
-    // Worker 用の通常スクリプトのため、import せずに評価する
-    (0, eval)(readFileSync(new URL('../../public/occt/step-colors.js', import.meta.url), 'utf8'));
-    return (globalThis as unknown as { ignoreCurveColors: (b: ArrayBuffer) => number }).ignoreCurveColors;
-  };
-  type Occt = { ReadFile: (format: 'step', data: Uint8Array, params: null) => Parameters<typeof fromOcct>[0] };
-
   it('稜線の黒を部品の色として扱わない', async () => {
-    const occt = await (createRequire(import.meta.url)('occt-import-js') as () => Promise<Occt>)();
     const data = new Uint8Array(readFileSync(new URL('../../e2e/fixtures/black-edges.step', import.meta.url)));
-    const color = () => fromOcct(occt.ReadFile('step', data, null), 1, 'a').parts;
-    expect([...color().values()].some((p) => p.meshes[0]?.color === '#000000')).toBe(true);
-    expect(ignoreCurveColors()(data.buffer)).toBe(1);
-    expect([...color().values()].flatMap((p) => p.meshes.map((m) => m.color))).toEqual([null]);
+    expect(ignoreCurveColors(new Uint8Array(data))).toBe(1);
+    const { parts } = fromStep(await readStepForTest(data), 'a');
+    expect([...parts.values()].flatMap((p) => p.meshes.map((m) => m.color))).toEqual([null]);
   });
   it('部品名などの文字列は書き換えない', () => {
     const text = "#1=PRODUCT('CURVE_STYLE(A)','CURVE_STYLE');\n#2 = CURVE_STYLE\n('',#3,#4,#5);";
-    const data = encode(text);
-    expect(ignoreCurveColors()(data)).toBe(1);
+    const data = new Uint8Array(encode(text));
+    expect(ignoreCurveColors(data)).toBe(1);
     expect(new TextDecoder().decode(data)).toBe(text.replace('= CURVE', '= POINT'));
   });
 });

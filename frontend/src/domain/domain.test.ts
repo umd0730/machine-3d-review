@@ -180,7 +180,7 @@ describe('保存形式', () => {
     expect(back.scenario).toEqual(doc.scenario);
     expect(back.reviews).toEqual(doc.reviews);
   });
-  it('他の形式や新しい版は理由付きで拒否する', () => {
+  it('他の形式や新しいバージョンは理由付きで拒否する', () => {
     expect(() => parseProject('{')).toThrow(ProjectFormatError);
     expect(() => parseProject('{"format":"x"}')).toThrow(/プロジェクトではありません/);
     expect(() => parseProject('{"format":"machine-review-project","version":99}')).toThrow(/新しいバージョン/);

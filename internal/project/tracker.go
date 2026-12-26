@@ -49,8 +49,8 @@ func (t *FileTracker) Opened(m FileMark) {
 // Save は path に保存する。auto は、利用者の操作によらない自動保存かどうか。
 //
 //   - 自動保存は、最後に開いた・保存したときのままのファイルだけを上書きする。
-//   - 「<path>.bak」には、利用者が自分で保存した（または開いた）版を残す。
-//     自動保存のたびに置き換えると、少し前の自動保存しか残らず、戻したい版が失われるため。
+//   - 「<path>.bak」には、利用者が自分で保存した（または開いた）ときの内容を残す。
+//     自動保存のたびに置き換えると、少し前の自動保存しか残らず、戻したい内容が失われるため。
 func (t *FileTracker) Save(path string, projectJSON []byte, assetsDir string, auto bool) error {
 	t.mu.Lock()
 	defer t.mu.Unlock()

@@ -1,4 +1,4 @@
-// オフラインで動かすため、STEP 読込用の WebAssembly を public/occt へ複製する。
+// オフラインで動かすため、STEP 読込用の WebAssembly（作り方は occt/README.md）を public/occt へ複製する。
 // 同梱するフォント・ライブラリのライセンス文も public/licenses へ複製し、配布物に含める。
 import { copyFileSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -7,17 +7,17 @@ import { fileURLToPath } from 'node:url';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const modules = join(root, 'node_modules');
 
-const occtSrc = join(modules, 'occt-import-js', 'dist');
+const occtSrc = join(root, 'occt', 'prebuilt');
 const occtDst = join(root, 'public', 'occt');
 mkdirSync(occtDst, { recursive: true });
-for (const f of ['occt-import-js.js', 'occt-import-js.wasm', 'license.occt-import-js.txt', 'license.occt.txt']) {
-  copyFileSync(join(occtSrc, f), join(occtDst, f));
-}
+for (const f of ['occt-step.js', 'occt-step.wasm']) copyFileSync(join(occtSrc, f), join(occtDst, f));
+copyFileSync(join(root, 'occt', 'warmup.step'), join(occtDst, 'warmup.step'));
 
 const licDst = join(root, 'public', 'licenses');
 mkdirSync(licDst, { recursive: true });
 copyFileSync(join(modules, 'geist', 'LICENSE.txt'), join(licDst, 'geist-OFL-1.1.txt'));
 copyFileSync(join(occtSrc, 'license.occt-import-js.txt'), join(licDst, 'occt-import-js-LGPL-2.1.txt'));
-copyFileSync(join(occtSrc, 'license.occt.txt'), join(licDst, 'occt-LGPL-2.1-exception.txt'));
+copyFileSync(join(occtSrc, 'license.occt.txt'), join(licDst, 'occt-LGPL-2.1.txt'));
+copyFileSync(join(occtSrc, 'license.occt-exception.txt'), join(licDst, 'occt-LGPL-exception.txt'));
 
-console.log('copied occt-import-js and licenses to public/');
+console.log('copied occt-step and licenses to public/');
