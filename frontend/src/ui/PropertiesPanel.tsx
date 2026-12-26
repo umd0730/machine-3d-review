@@ -343,7 +343,7 @@ export function PropertiesPanel() {
           <div className="flex flex-col gap-2.5">
             <Vec3Field
               label="回転"
-              unit="度"
+              unit="°"
               step={15}
               disabled={locked}
               testId="rot"

@@ -259,7 +259,7 @@ export function ConfirmHost() {
               onClick={() => close(a.value)}
               className={`focus-ring tactile h-8 rounded-lg border px-4 text-[13px] font-semibold ${
                 a.danger
-                  ? 'border-err bg-err text-white hover:opacity-90'
+                  ? 'border-err bg-err text-on-status hover:opacity-90'
                   : a.appearance === 'primary'
                     ? 'border-accent bg-accent text-on-accent hover:opacity-90'
                     : 'border-line-2 bg-panel-2 text-text hover:bg-panel-3'

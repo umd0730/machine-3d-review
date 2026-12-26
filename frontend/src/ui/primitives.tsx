@@ -65,7 +65,7 @@ export function SlidingTabs<T extends string>({
   const pad = size === 'xs' ? 'p-[2px] rounded-[9px]' : size === 'sm' ? 'p-[3px] rounded-[11px]' : 'p-[3px] rounded-full';
   const btnPad =
     size === 'xs'
-      ? 'h-6 px-2 text-[11px] rounded-[7px]'
+      ? 'h-6 px-2 text-[12px] rounded-[7px]'
       : size === 'sm'
         ? 'h-7 px-2.5 text-[12px] rounded-[7px]'
         : 'h-8 px-3.5 text-[13px] rounded-full';

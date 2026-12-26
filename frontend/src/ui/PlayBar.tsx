@@ -149,7 +149,7 @@ export function PlayOptions({ schedule }: { schedule: Schedule }) {
       <PopoverTrigger disableButtonEnhancement>
         <button type="button" data-testid="play-options" aria-label="再生のしかた" title="再生のしかた（速度・繰り返し・工程の区切り）" className="focus-ring tactile relative grid h-8 w-8 shrink-0 place-items-center rounded-lg text-text-2 hover:bg-panel-3 hover:text-text">
           <Options20Regular />
-          {speed !== 1 ? <span className="num absolute -top-1 -right-1 rounded bg-panel-3 px-0.5 text-[11px] text-text">×{speed}</span> : null}
+          {speed !== 1 ? <span className="num absolute -top-1 -right-1 rounded bg-panel-3 px-0.5 text-[12px] text-text">×{speed}</span> : null}
         </button>
       </PopoverTrigger>
       <PopoverSurface aria-label="再生のしかた" style={surfaceStyle}>

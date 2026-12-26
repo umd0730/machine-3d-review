@@ -134,7 +134,7 @@ export function TeachGuide() {
       {guide.path.length ? <Line points={guide.path} color="#2f7df6" lineWidth={2.5} dashed dashScale={0.12} depthTest={false} transparent renderOrder={20} raycast={noRaycast} /> : null}
       {locked ? null : <PoseHandle key={guide.key} point={point} approach={approach} base={guide.base} upright={robotOf(point.nodeId)?.kind === 'scaraRobot'} />}
       <Html position={at} zIndexRange={[4, 0]} style={{ pointerEvents: 'none', transform: 'translate(22px, 14px)' }}>
-        <span data-testid="teach-label" className={`glass-pill block whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold ${guide.problem ? 'text-err' : 'text-text'}`}>
+        <span data-testid="teach-label" className={`glass-pill block whitespace-nowrap rounded-full px-2 py-0.5 text-[12px] font-semibold ${guide.problem ? 'text-err' : 'text-text'}`}>
           {point.name}
           {approach ? ` の ${mm(approach)} mm 手前` : ''}
         </span>

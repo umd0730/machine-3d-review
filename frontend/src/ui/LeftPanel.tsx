@@ -179,6 +179,7 @@ export function LeftPanel() {
   const allLocked = picked.every((n) => n.locked);
   const anyVisible = picked.some((n) => n.visible);
   const single = many ? '1個ずつ' : undefined;
+  const nothingToTransfer = !!menuNode && !motionCount.get(menuNode.id) && !reviews.some((r) => r.anchor.nodeId === menuNode.id);
 
   return (
     <Dock side="left" width={left} label="部品の一覧" testId="left-panel">
@@ -436,8 +437,8 @@ export function LeftPanel() {
               </MenuItem>
               <MenuItem
                 icon={<ArrowSwap20Regular />}
-                secondaryContent={single}
-                disabled={many || (motionCount.get(menuNode.id) ?? 0) + reviews.filter((r) => r.anchor.nodeId === menuNode.id).length === 0}
+                secondaryContent={single ?? (nothingToTransfer ? '動きと指摘がありません' : undefined)}
+                disabled={many || nothingToTransfer}
                 onClick={() => setTransferFrom(menuNode.id)}
               >
                 動きと指摘を別の部品へ引き継ぐ…

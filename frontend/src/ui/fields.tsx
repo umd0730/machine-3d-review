@@ -17,7 +17,7 @@ interface NumberFieldProps {
   compact?: boolean;
 }
 
-const AXIS_COLOR = { x: '#f87171', y: '#34d399', z: '#60a5fa' } as const;
+const AXIS_COLOR = { x: 'var(--axis-x)', y: 'var(--axis-y)', z: 'var(--axis-z)' } as const;
 
 export function NumberField({ value, onCommit, unit, label, axis, step = 1, min, max, digits = 1, disabled, ariaLabel, testId, compact }: NumberFieldProps) {
   const fmt = (v: number) => (Number.isFinite(v) ? v.toFixed(digits) : '');

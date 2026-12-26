@@ -45,8 +45,13 @@
   --ok-soft: rgb(52 211 153 / 0.14);
   --warn: #f59e0b;
   --warn-soft: rgb(245 158 11 / 0.14);
-  --err: #f87171;
-  --err-soft: rgb(248 113 113 / 0.14);
+  --err: #fb8585;
+  --err-soft: rgb(251 133 133 / 0.14);
+  /* 良好・注意・問題の色で塗った上に載せる文字 */
+  --on-status: #0b0b0c;
+  --axis-x: #f87171;
+  --axis-y: #34d399;
+  --axis-z: #60a5fa;
   --linear: #60a5fa;
   --rotary: #a78bfa;
 
@@ -99,12 +104,16 @@
   --accent-soft: color-mix(in srgb, var(--accent) 11%, transparent);
   --accent-line: color-mix(in srgb, var(--accent) 43%, transparent);
 
-  --ok: #059669;
-  --ok-soft: rgb(5 150 105 / 0.11);
-  --warn: #b45309;
-  --warn-soft: rgb(180 83 9 / 0.11);
-  --err: #dc2626;
-  --err-soft: rgb(220 38 38 / 0.11);
+  --ok: #046b4e;
+  --ok-soft: rgb(4 107 78 / 0.11);
+  --warn: #92400e;
+  --warn-soft: rgb(146 64 14 / 0.11);
+  --err: #b91c1c;
+  --err-soft: rgb(185 28 28 / 0.11);
+  --on-status: #ffffff;
+  --axis-x: #b91c1c;
+  --axis-y: #046b4e;
+  --axis-z: #1d4ed8;
   --linear: #2563eb;
   --rotary: #7c3aed;
 
@@ -153,6 +162,7 @@
   --color-warn-soft: var(--warn-soft);
   --color-err: var(--err);
   --color-err-soft: var(--err-soft);
+  --color-on-status: var(--on-status);
   --color-linear: var(--linear);
   --color-rotary: var(--rotary);
   --font-sans: 'Geist', 'Yu Gothic UI', 'Meiryo UI', 'Noto Sans CJK JP', sans-serif;
@@ -345,7 +355,7 @@ body {
   border: 1px solid var(--line-2) !important;
   border-radius: 999px !important;
   padding: 4px 10px !important;
-  font-size: 11px !important;
+  font-size: 12px !important;
   box-shadow: var(--glass-shadow) !important;
 }
 

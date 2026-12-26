@@ -40,7 +40,7 @@ function PoseFields({ point, robot, disabled }: { point: RobotPoint; robot: Robo
       {robot.kind === 'scaraRobot' ? (
         <NumberField label="手先の向き（Zまわり）" unit="°" step={15} disabled={disabled} value={point.rotation[2]} onCommit={(v) => updatePoint(point.id, '登録位置の向きを変更', (p) => void (p.rotation = [0, 0, v]), 'point-rot')} />
       ) : (
-        <Vec3Field label="手先の向き（0は真下）" unit="度" step={15} disabled={disabled} testId="point-rot" value={point.rotation} onCommit={(v: Vec3) => updatePoint(point.id, '登録位置の向きを変更', (p) => void (p.rotation = v), 'point-rot')} />
+        <Vec3Field label="手先の向き（0は真下）" unit="°" step={15} disabled={disabled} testId="point-rot" value={point.rotation} onCommit={(v: Vec3) => updatePoint(point.id, '登録位置の向きを変更', (p) => void (p.rotation = v), 'point-rot')} />
       )}
     </>
   );
@@ -223,6 +223,7 @@ function PickPlace({ robot, robots, onRobot }: { robot: Robot; robots: Robot[]; 
       </div>
       <div className="flex shrink-0 flex-col gap-2 border-t border-line px-4 py-3.5">
         {error ? <Note>{error}</Note> : null}
+        {work && place ? null : <p className={helpClass}>運ぶワークと置く位置を選ぶと、工程を作れます。</p>}
         <div className="flex gap-2">
           <Btn onClick={() => useUi.getState().setPickPlaceOpen(false)}>やめる</Btn>
           <Btn
