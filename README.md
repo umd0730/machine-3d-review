@@ -264,7 +264,7 @@ MCPに対応したAI（Claude Code・Codex・OpenCode・Pi・T3 Code・GitHub Co
 
 | 名称 | ライセンス | 備考 |
 | --- | --- | --- |
-| occt-import-js / Open CASCADE Technology | LGPL-2.1（OCCT は例外条項付き） | STEP 読込。差し替え可能な別ファイル（`occt/`）として改変せずに同梱 |
+| occt-import-js / Open CASCADE Technology | LGPL-2.1（OCCT は例外条項付き） | STEP 読込。読込を速くするため、独自の入口を足し、ビルド設定を変えて作り直したものを、差し替え可能な別ファイル（`occt/`）として同梱。変更内容・ソース・ビルド手順は [frontend/occt/](frontend/occt/README.md) |
 | Geist / Geist Mono | SIL Open Font License 1.1 | UIフォント |
 
 ライセンス全文は配布物内の `licenses/` に含まれます。
