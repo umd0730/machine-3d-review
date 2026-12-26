@@ -20,6 +20,7 @@ import {
   SlideMultiple20Regular,
   Sparkle20Regular,
   SquareMultiple20Regular,
+  VideoClip20Regular,
   WeatherMoon20Regular,
   WeatherSunny20Regular,
 } from '@fluentui/react-icons';
@@ -28,8 +29,10 @@ import { importModels, newProject, openProject, redo, save, undo } from '../app/
 import { setProjectName } from '../app/operations';
 import { useCheck, useCheckSummary } from '../app/reviewCheck';
 import { backend } from '../backend';
+import { isManualStage } from '../manual/stageMode';
 import { useAi } from '../store/aiStore';
 import { isDirty, useDocument } from '../store/documentStore';
+import { useManual } from '../store/manualStore';
 import { useMcp } from '../store/mcpStore';
 import { useUi } from '../store/uiStore';
 import { useDockState, useNarrow } from '../viewport/dock';
@@ -81,9 +84,11 @@ function FileMenu({ onRename }: { onRename: () => void }) {
             <span data-testid="project-name" className="block max-w-[190px] truncate text-[13px] font-semibold text-text max-[1299px]:max-w-[120px]">
               {name}
             </span>
-            <span data-testid="save-status" title={state.title} aria-live="polite" className={`block whitespace-nowrap text-[12px] ${state.tone}`}>
-              {state.text}
-            </span>
+            {isManualStage ? null : (
+              <span data-testid="save-status" title={state.title} aria-live="polite" className={`block whitespace-nowrap text-[12px] ${state.tone}`}>
+                {state.text}
+              </span>
+            )}
           </span>
           <ChevronDown16Regular className="shrink-0 text-text-2" />
         </button>
@@ -263,6 +268,9 @@ function MoreMenu() {
           </MenuItem>
           <MenuItem data-testid="settings" icon={<Settings20Regular />} onClick={() => ui.setSettingsOpen(true)}>
             設定
+          </MenuItem>
+          <MenuItem data-testid="open-manuals" icon={<VideoClip20Regular />} onClick={() => useManual.getState().playManual('view-3d', { autoSelected: false })}>
+            動画マニュアル
           </MenuItem>
           <MenuItem data-testid="help" icon={<Keyboard20Regular />} onClick={() => ui.setHelpOpen(true)}>
             操作とショートカット

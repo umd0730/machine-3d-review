@@ -8,6 +8,7 @@ import { nodeMap, pickInner, pickTarget } from '../domain/tree';
 import type { ProjectDoc, SceneNode, Vec3 } from '../domain/types';
 import { useDocument } from '../store/documentStore';
 import { useUi } from '../store/uiStore';
+import { setLastRightDownNode } from '../manual/resolveManual';
 import { notify } from '../ui/feedback';
 import { mateFaces } from './assembly';
 import { baseGroups, linkGroups, motionFrames, sceneRoot } from './registry';
@@ -165,6 +166,10 @@ const NodeView = memo(function NodeView({ node }: { node: SceneNode }) {
       rotation={[MathUtils.degToRad(rx), MathUtils.degToRad(ry), MathUtils.degToRad(rz)]}
       visible={node.visible}
       userData={{ baseOf: node.id }}
+      onPointerDown={(e) => {
+        // stopPropagation しないことで、OrbitControls の右ドラッグ平行移動を妨げない
+        if (e.button === 2) setLastRightDownNode(node.id);
+      }}
       onClick={onClick}
       onDoubleClick={onDoubleClick}
     >

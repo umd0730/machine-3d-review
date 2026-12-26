@@ -281,7 +281,7 @@ export function ReviewPanel() {
       <div className="h-[3px] shrink-0 bg-panel-3" role="progressbar" aria-label="干渉の確認" aria-valuenow={Math.round((progress ?? 0) * 100)} style={{ visibility: checking ? 'visible' : 'hidden' }}>
         <div className="h-full bg-accent transition-[width]" style={{ width: `${(progress ?? 0) * 100}%` }} />
       </div>
-      <div className="thin-scroll min-h-0 flex-1 overflow-y-auto" data-testid="review-list">
+      <div className="thin-scroll min-h-0 flex-1 overflow-y-auto" data-testid="review-list" data-manual="review-and-pin">
         <CycleItem />
 
         {problems.length ? (

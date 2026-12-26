@@ -54,6 +54,7 @@ go vet ./internal/... && go test ./internal/...
 | `frontend/src/mcp/` | MCP ツールの定義・処理、AIクライアントごとの接続設定生成、直接操作の指示文生成 |
 | `frontend/src/viewport/` | 3D表示（React Three Fiber）、ギズモ、面合わせと密着の表示、動作とロボット位置のガイド、コメントピン、撮影、配置計算、案を並べる描画 |
 | `frontend/src/ui/`, `frontend/src/app/` | 画面部品と操作コマンド・レビューと比較の干渉確認・自動保存・自動復旧タイマー |
+| `frontend/src/manual/` | 動画マニュアルの隔離ステージ通信、カメラ・カーソル演出、右クリック自動選択、シナリオ定義 |
 | `frontend/src/importers/` | CAD取込。STEP は `step/` で複数の Web Worker に分けて読む。ほかの形式は、1MB以上なら Web Worker、小さければその場で読む |
 | `frontend/occt/` | STEP 読込部品（WebAssembly）のビルド済みファイルと、作り直すためのソース・手順 |
 | `frontend/src/backend/` | デスクトップ版／ブラウザ版のバックエンド抽象化 |

@@ -78,6 +78,7 @@ export function CadPanel() {
 
   return (
     <Dock side="left" width={left} label="仮部品をCAD部品に差し替える" testId="cad-panel">
+      <div data-manual="cad-transfer" className="flex min-h-0 flex-1 flex-col">
       <PanelHead title="仮部品をCAD部品に差し替える">
         <IconBtn testId="close-cad" label="閉じる" tip="部品の一覧に戻る（続きは一覧から開けます）" onClick={() => useUi.getState().setModelPanel('tree')}>
           <Dismiss20Regular />
@@ -176,6 +177,7 @@ export function CadPanel() {
             </Btn>
           </>
         )}
+      </div>
       </div>
     </Dock>
   );

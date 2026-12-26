@@ -49,6 +49,7 @@ function Gaps({ id, locked }: { id: string; locked: boolean }) {
   const { nodeId, list } = useContacts();
   const shown = nodeId === id ? list.filter((n) => n.gap <= 300) : [];
   return (
+    <div data-manual="close-gap">
     <Sec title="まわりとのすき間">
       {nodeId === id && !shown.length ? <p className={helpClass}>300 mm 以内に向かい合う部品はありません。</p> : null}
       <ul className="-my-1" data-testid="contacts">
@@ -80,6 +81,7 @@ function Gaps({ id, locked }: { id: string; locked: boolean }) {
         })}
       </ul>
     </Sec>
+    </div>
   );
 }
 
@@ -87,6 +89,7 @@ function ImportInfo({ node }: { node: Extract<SceneNode, { kind: 'importRoot' | 
   const asset = useDocument((s) => s.doc.assets.find((a) => a.file === node.params.assetFile));
   const entry = useAssets((s) => s.entries[node.params.assetFile]);
   return (
+    <div data-manual="cad-transfer">
     <Sec title="取り込んだCAD">
       <dl className="grid grid-cols-[64px_1fr] gap-y-1 text-[12px]">
         <dt className="text-text-3">ファイル</dt>
@@ -113,6 +116,7 @@ function ImportInfo({ node }: { node: Extract<SceneNode, { kind: 'importRoot' | 
         </Btn>
       ) : null}
     </Sec>
+    </div>
   );
 }
 

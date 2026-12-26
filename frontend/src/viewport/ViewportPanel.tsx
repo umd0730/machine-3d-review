@@ -7,8 +7,11 @@ import { useEffect, useState, type ReactElement } from 'react';
 import { MOUSE, Object3D, PCFShadowMap } from 'three';
 import { addReview, getAuthor, restoreReview } from '../app/commands';
 import { isResizable } from '../domain/resize';
+import { isManualStage } from '../manual/stageMode';
+import { ManualStageBridge } from '../manual/StageBridge';
 import { useAi } from '../store/aiStore';
 import { useDocument } from '../store/documentStore';
+import { useManual } from '../store/manualStore';
 import { useUi, type Tool } from '../store/uiStore';
 import { areaClass, Btn, Field, IconBtn, inputClass } from '../ui/kit';
 import { STATUS } from '../ui/reviewStatus';
@@ -72,6 +75,7 @@ function Scene() {
       <CameraBridge />
       <CaptureBridge />
       <PinProjector />
+      {isManualStage ? <ManualStageBridge /> : null}
       {hasParts && !presentation && (
         <GizmoHelper alignment="bottom-right" margin={[dock.right + 49, dock.bottom + 104]}>
           <GizmoViewport axisColors={['#f87171', '#34d399', '#60a5fa']} labelColor="#0b0b0c" />
@@ -252,6 +256,7 @@ function Toolbar() {
           <button
             type="button"
             data-testid={`tool-${t.tool}`}
+            data-manual={t.tool === 'mate' ? 'close-gap' : 'add-and-move'}
             aria-pressed={tool === t.tool}
             aria-label={t.label}
             onMouseDown={(e) => e.preventDefault()}
@@ -299,7 +304,7 @@ const VIEWS: [ViewName, string][] = [
 export function ViewButtons({ right, bottom, onView, onFit }: { right: number; bottom: number; onView: (v: ViewName) => void; onFit: () => void }) {
   const grid = useUi((s) => s.showFloorGrid);
   return (
-    <div role="group" aria-label="視点" className="fixed z-10 flex rounded-xl border border-line-2 bg-panel-solid p-1 shadow-(--shadow)" style={{ right: right + 12, bottom: bottom + 12 }}>
+    <div role="group" aria-label="視点" data-manual="view-3d" className="fixed z-10 flex rounded-xl border border-line-2 bg-panel-solid p-1 shadow-(--shadow)" style={{ right: right + 12, bottom: bottom + 12 }}>
       <Menu positioning={{ position: 'above', align: 'end', offset: 8 }} checkedValues={{ grid: grid ? ['on'] : [] }} onCheckedValueChange={(_, d) => useUi.getState().setShowFloorGrid(d.checkedItems.includes('on'))}>
         <MenuTrigger disableButtonEnhancement>
           <button type="button" data-testid="view-menu" aria-label="向きを変える" title="向きを変える" className="focus-ring tactile grid h-8 w-8 place-items-center rounded-lg text-text-2 hover:bg-panel-3 hover:text-text">
@@ -372,6 +377,7 @@ export function ViewportPanel() {
   const { empty, mode, aiOpen } = useDockState();
   const { right, bottom } = useDock();
   const comparing = useUi((s) => s.mode === 'compare');
+  const manualOpen = useManual((s) => s.open);
   const tool = useUi((s) => s.tool);
 
   useEffect(() => {
@@ -392,10 +398,10 @@ export function ViewportPanel() {
       <ViewportBoundary>
         <Canvas
           onCreated={({ gl }) => warnOnContextLost(gl)}
-          // 比較画面で隠れている間は描画を止める。撮影は毎フレームの描画に頼らない
-          frameloop={comparing ? 'never' : 'always'}
-          shadows={{ type: PCFShadowMap }}
-          dpr={[1, 2]}
+          // 比較画面や動画マニュアル表示中で隠れている間は描画を止める。撮影は毎フレームの描画に頼らない
+          frameloop={comparing || manualOpen ? 'never' : 'always'}
+          shadows={isManualStage ? false : { type: PCFShadowMap }}
+          dpr={isManualStage ? 1 : [1, 2]}
           gl={{ antialias: true, preserveDrawingBuffer: true }}
           camera={{ position: [2150, -2350, 1950], fov: 35, near: 5, far: 200000 }}
           events={visibleOnlyEvents}
