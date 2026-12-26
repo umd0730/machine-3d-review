@@ -5,12 +5,14 @@
 //
 //	winctl dialog <プロセス番号> <パス>  開いたファイル選択画面にパスを入力して決定する
 //	winctl close <プロセス番号>          × ボタンを押したときと同じ要求を送る
+//	winctl warm                          自分でファイル選択画面を一度開いて閉じ、次に開くのを速くする
 package main
 
 import (
 	"errors"
 	"fmt"
 	"os"
+	"runtime"
 	"strconv"
 	"strings"
 	"syscall"
@@ -20,7 +22,8 @@ import (
 )
 
 const (
-	timeout = 30 * time.Second
+	// CI では、起動した直後の Windows で最初にファイル選択画面を開くと 30 秒を超えることがある
+	timeout = 90 * time.Second
 	poll    = 50 * time.Millisecond
 	// 決定ボタンを押しても閉じないときに押し直すまでの時間
 	retry = 2 * time.Second
@@ -29,12 +32,14 @@ const (
 	appClass    = "WailsWebviewWindow"
 
 	wmClose   = 0x0010
+	wmCommand = 0x0111
 	wmSetText = 0x000C
 	wmGetText = 0x000D
 	emSetSel  = 0x00B1
 	bmClick   = 0x00F5
 	wmChar    = 0x0102
 	idOK      = 1
+	idCancel  = 2
 	// ファイル名の欄の番号
 	saveNameBox = 1001
 	openNameBox = 1148
@@ -52,6 +57,8 @@ var (
 	getDlgItem       = user32.NewProc("GetDlgItem")
 	sendMessage      = user32.NewProc("SendMessageW")
 	postMessage      = user32.NewProc("PostMessageW")
+	getOpenFileName  = syscall.NewLazyDLL("comdlg32.dll").NewProc("GetOpenFileNameW")
+	coInitializeEx   = syscall.NewLazyDLL("ole32.dll").NewProc("CoInitializeEx")
 )
 
 // visit は、列挙中のウィンドウを受け取る。続けるなら true を返す。
@@ -129,7 +136,15 @@ func enterText(box uintptr, s string) {
 func chooseFile(pid uint32, path string) error {
 	step := "ファイル選択画面が開くのを待っています"
 	var pressed time.Time
-	for start := time.Now(); time.Since(start) < timeout; time.Sleep(poll) {
+	start := time.Now()
+	// 遅いときにどこで待ったかが分かるよう、段階が変わった時刻をログに出す
+	reach := func(next string) {
+		if step != next {
+			fmt.Printf("%.1f 秒後：%s\n", time.Since(start).Seconds(), next)
+			step = next
+		}
+	}
+	for ; time.Since(start) < timeout; time.Sleep(poll) {
 		dialog := findWindow(pid, dialogClass)
 		if dialog == 0 {
 			if !pressed.IsZero() {
@@ -140,12 +155,12 @@ func chooseFile(pid uint32, path string) error {
 		box := findNameBox(dialog)
 		switch {
 		case box == 0:
-			step = "ファイル名の欄を探しています"
+			reach("ファイル名の欄を探しています")
 		case boxText(box) != path:
-			step = fmt.Sprintf("ファイル名を入力しています（今の欄：%q）", boxText(box))
+			reach(fmt.Sprintf("ファイル名を入力しています（今の欄：%q）", boxText(box)))
 			enterText(box, path)
 		case time.Since(pressed) > retry:
-			step = "決定ボタンを押して、画面が閉じるのを待っています"
+			reach("決定ボタンを押して、画面が閉じるのを待っています")
 			// 画面が閉じるのを待たずに戻るよう、送るだけにする
 			if button, _, _ := getDlgItem.Call(dialog, idOK); button != 0 {
 				if ok, _, _ := postMessage.Call(button, bmClick, 0, 0); ok != 0 {
@@ -169,6 +184,47 @@ func listWindows() string {
 	return b.String()
 }
 
+// openFileName は、Win32 の OPENFILENAMEW。
+type openFileName struct {
+	structSize                   uint32
+	owner, instance              uintptr
+	filter, customFilter         *uint16
+	maxCustomFilter, filterIndex uint32
+	file                         *uint16
+	maxFile                      uint32
+	fileTitle                    *uint16
+	maxFileTitle                 uint32
+	initialDir, title            *uint16
+	flags                        uint32
+	fileOffset, fileExtension    uint16
+	defaultExtension             *uint16
+	customData, hook             uintptr
+	templateName                 *uint16
+	reserved                     uintptr
+	reservedValue, flagsEx       uint32
+}
+
+// warm は、ファイル選択画面に要る Windows の部品を読み込ませる。アプリの起動と並行して済ませるために使う。
+func warm() error {
+	start := time.Now()
+	go func() {
+		for ; ; time.Sleep(poll) {
+			if dialog := findWindow(uint32(os.Getpid()), dialogClass); dialog != 0 && findNameBox(dialog) != 0 {
+				postMessage.Call(dialog, wmCommand, idCancel, 0)
+			}
+		}
+	}()
+	runtime.LockOSThread()
+	coInitializeEx.Call(0, 2) // COINIT_APARTMENTTHREADED
+	buf := make([]uint16, 1024)
+	const explorer = 0x00080000 // OFN_EXPLORER
+	args := openFileName{file: &buf[0], maxFile: uint32(len(buf)), flags: explorer}
+	args.structSize = uint32(unsafe.Sizeof(args))
+	getOpenFileName.Call(uintptr(unsafe.Pointer(&args)))
+	fmt.Printf("ファイル選択画面の準備：%.1f 秒\n", time.Since(start).Seconds())
+	return nil
+}
+
 func closeWindow(pid uint32) error {
 	hwnd := findWindow(pid, appClass)
 	if hwnd == 0 {
@@ -181,6 +237,9 @@ func closeWindow(pid uint32) error {
 }
 
 func run(args []string) error {
+	if len(args) == 1 && args[0] == "warm" {
+		return warm()
+	}
 	if len(args) >= 2 {
 		pid, err := strconv.ParseUint(args[1], 10, 32)
 		if err != nil {
@@ -193,7 +252,7 @@ func run(args []string) error {
 			return closeWindow(uint32(pid))
 		}
 	}
-	return errors.New("使い方：winctl dialog <プロセス番号> <パス> | winctl close <プロセス番号>")
+	return errors.New("使い方：winctl dialog <プロセス番号> <パス> | winctl close <プロセス番号> | winctl warm")
 }
 
 func main() {

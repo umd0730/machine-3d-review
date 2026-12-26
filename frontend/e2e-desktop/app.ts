@@ -78,7 +78,10 @@ export class DesktopApp {
 
   /** Windows のファイル選択画面に path を入力して決定する。 */
   async chooseFile(path: string) {
-    await test.step('ファイル選択画面の操作', () => run(WINCTL, ['dialog', String(this.process.pid), path]));
+    await test.step('ファイル選択画面の操作', async () => {
+      const { stdout } = await run(WINCTL, ['dialog', String(this.process.pid), path]);
+      console.log(stdout.trimEnd());
+    });
   }
 
   /** ウィンドウの × ボタンと同じ操作で閉じる。未保存なら、アプリは確認を出して開いたままになる。 */
