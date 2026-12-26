@@ -8,7 +8,6 @@ import { fileURLToPath } from 'node:url';
 import { projectToScreen, waitForNextFrame, type Point } from '../e2e/viewport';
 import { expect, test } from './app';
 
-const AUTO_SAVE_WAIT = 90_000; // 既定の間隔（1分）に、確認の周期と書き込みの余裕を足した時間
 const ASSEMBLY = fileURLToPath(new URL('../node_modules/occt-import-js/test/testfiles/cax-if/as1-oc-214.stp', import.meta.url));
 
 const readProject = (path: string) => {
@@ -73,20 +72,28 @@ test('自動保存：保存先へ上書きし、ほかで変更されたファ�
   const file = join(dir, 'auto.m3r');
   const app = await launch();
   const { page } = app;
+  // 1分の間隔を実際には待たず、画面の時計を進める。時計は読み込み時に差し替わるため、画面を読み直す
+  await page.clock.install();
+  await page.reload();
+  await expect(page.getByTestId('cycle-time')).toContainText('2.77');
+  const nextAutoSave = () => page.clock.fastForward(65_000); // 既定の間隔（1分）に、確認の周期を足した時間
   await rename(page, '手動で保存');
   await page.getByTestId('save').click();
   await app.chooseFile(file);
   await expect(status(page)).toContainText('保存済み');
 
   await rename(page, '自動で保存');
-  await expect(status(page)).toContainText('保存済み', { timeout: AUTO_SAVE_WAIT });
+  expect(readProject(file).name).toBe('手動で保存');
+  await nextAutoSave();
+  await expect(status(page)).toContainText('保存済み');
   expect(readProject(file).name).toBe('自動で保存');
 
   // 共有フォルダーで、ほかの人が書き換えた場合に当たる
   appendFileSync(file, 'changed outside');
   const outside = readFileSync(file);
   await rename(page, '上書きしない');
-  await expect(page.getByText('自動保存できませんでした', { exact: true })).toBeVisible({ timeout: AUTO_SAVE_WAIT });
+  await nextAutoSave();
+  await expect(page.getByText('自動保存できませんでした', { exact: true })).toBeVisible();
   expect(readFileSync(file).equals(outside)).toBe(true);
 });
 

@@ -50,7 +50,7 @@ cd frontend && npm run e2e:desktop
 
 - Windows が無い環境では、push したブランチの CI「Windows 版 E2E」で確かめる。プルリクエストが無ければ `gh workflow run ci.yml --ref <ブランチ>` で動かせる。push の依頼を受けていないときは、未確認として報告する。
 - `EXTRA_TAGS=e2e` の実行ファイルは外から画面を操作できる。配布しない。確認後に配布用を作るときは、タグを付けずにビルドし直す。
-- 失敗したら、CI の成果物 `desktop-test-results` にある画面全体の画像 `screen.png` を見る。
+- 失敗したら、CI の成果物 `desktop-test-results-<番号>` にある画面全体の画像 `screen.png` を見る。
 
 ## 自動では確かめられないこと
 

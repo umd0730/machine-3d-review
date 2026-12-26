@@ -143,7 +143,7 @@ E2E_PREVIEW=1 npm run e2e -- --fully-parallel --shard=3/18
 
 ### Windows 版の E2E
 
-`frontend/e2e-desktop/` は、ビルドしたアプリを実際に起動し、ブラウザ版では通らない経路（WebView2、Windows のファイル選択画面、Go 側の保存・自動保存、×ボタンでの終了、MCP サーバー）を確かめます。CI では「Windows 版 E2E」のジョブが実行します。手元の Windows では次のとおりです。
+`frontend/e2e-desktop/` は、ビルドしたアプリを実際に起動し、ブラウザ版では通らない経路（WebView2、Windows のファイル選択画面、Go 側の保存・自動保存、×ボタンでの終了、MCP サーバー）を確かめます。CI では、Linux でビルドした実行ファイルを渡し、「Windows 版 E2E」のジョブがテストを1件ずつ並列に動かします。テストを増やしたら、`ci.yml` の `desktop` の `matrix.shard` も増やしてください。手元の Windows では次のとおりです。
 
 ```bash
 wails3 task windows:build ARCH=amd64 EXTRA_TAGS=e2e
@@ -152,7 +152,8 @@ cd frontend && npm run e2e:desktop
 
 - `e2e` タグは、テストから画面を操作するためのリモートデバッグを使えるようにします（`browserargs_e2e.go`）。タグなしのビルドには含まれません。`e2e` タグの実行ファイルは配布しないでください。
 - テストは一時フォルダーを `LOCALAPPDATA` にして起動するため、普段の設定・復旧データ・最近使ったファイルには触れません。
-- 失敗した場合は `desktop-test-results` の `screen.png`（画面全体の画像）を確認してください。
+- 自動保存は、1分の間隔を待たずに画面の時計を進めて確かめます。
+- 失敗した場合は `desktop-test-results-<番号>` の `screen.png`（画面全体の画像）を確認してください。
 - 変更箇所ごとにどの確認が要るかは、[verify スキル](../.agents/skills/verify/SKILL.md) にまとめています。
 
 ### リリース時の注意点

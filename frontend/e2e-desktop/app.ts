@@ -42,6 +42,9 @@ export class DesktopApp {
     const dataDir = join(localAppData, 'MachineReview');
     mkdirSync(dataDir, { recursive: true });
     writeFileSync(join(dataDir, 'mcp.json'), JSON.stringify({ enabled: true, port: mcpPort, token: TOKEN }));
+    // テストのたびに GitHub へ新しいバージョンを問い合わせない
+    const settings = join(dataDir, 'settings.json');
+    if (!existsSync(settings)) writeFileSync(settings, JSON.stringify({ updateCheck: false }));
 
     const child = spawn(EXE, { env: { ...process.env, LOCALAPPDATA: localAppData, MACHINE_REVIEW_E2E_PORT: String(debugPort) }, stdio: 'ignore' });
     try {
@@ -128,7 +131,7 @@ export const test = base.extend<Fixtures>({
     await provide(dir);
     // WebView2 の終了は少し遅れるため、消せるまで試す。残っても結果には影響しない
     try {
-      rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
+      rmSync(dir, { recursive: true, force: true, maxRetries: 3, retryDelay: 300 });
     } catch (e) {
       console.warn(`一時フォルダーを消せませんでした：${String(e)}`);
     }
