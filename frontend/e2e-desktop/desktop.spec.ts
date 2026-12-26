@@ -2,7 +2,7 @@
 // WebView2 での表示、Windows のファイル選択画面、Go 側の保存・自動保存・復旧データ、ウィンドウの終了、MCP サーバー。
 import type { Page } from '@playwright/test';
 import { strFromU8, unzipSync } from 'fflate';
-import { appendFileSync, existsSync, readFileSync } from 'node:fs';
+import { appendFileSync, copyFileSync, existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { projectToScreen, waitForNextFrame, type Point } from '../e2e/viewport';
@@ -72,11 +72,13 @@ test('自動保存：保存先へ上書きし、ほかで変更されたファ�
   const file = join(dir, 'auto.m3r');
   const app = await launch();
   const { page } = app;
-  // 1分の間隔を実際には待たず、画面の時計を進める。時計は読み込み時に差し替わるため、画面を読み直す
-  await page.clock.install();
-  await page.reload();
-  await expect(page.getByTestId('cycle-time')).toContainText('2.77');
-  const nextAutoSave = () => page.clock.fastForward(65_000); // 既定の間隔（1分）に、確認の周期を足した時間
+  // 1分の間隔を実際には待たず、アプリが見る現在時刻だけを進める。
+  // page.clock は描画のタイマーも差し替え、CI では操作が 1 回 10 秒ほどに遅くなるため使わない
+  const nextAutoSave = () =>
+    page.evaluate(() => {
+      const now = Date.now;
+      Date.now = () => now() + 60_000;
+    });
   await rename(page, '手動で保存');
   await page.getByTestId('save').click();
   await app.chooseFile(file);
@@ -85,7 +87,7 @@ test('自動保存：保存先へ上書きし、ほかで変更されたファ�
   await rename(page, '自動で保存');
   expect(readProject(file).name).toBe('手動で保存');
   await nextAutoSave();
-  await expect(status(page)).toContainText('保存済み');
+  await expect(status(page)).toContainText('保存済み', { timeout: 15_000 });
   expect(readProject(file).name).toBe('自動で保存');
 
   // 共有フォルダーで、ほかの人が書き換えた場合に当たる
@@ -93,18 +95,21 @@ test('自動保存：保存先へ上書きし、ほかで変更されたファ�
   const outside = readFileSync(file);
   await rename(page, '上書きしない');
   await nextAutoSave();
-  await expect(page.getByText('自動保存できませんでした', { exact: true })).toBeVisible();
+  await expect(page.getByText('自動保存できませんでした', { exact: true })).toBeVisible({ timeout: 15_000 });
   expect(readFileSync(file).equals(outside)).toBe(true);
 });
 
 test('CAD取込：STEPの組立を取り込んで選び、保存して開き直しても形状が残る', async ({ dir, launch }) => {
   const file = join(dir, 'assembly.m3r');
+  // 入力する文字数を減らすため、短いパスへ写す
+  const step = join(dir, 'as1-oc-214.stp');
+  copyFileSync(ASSEMBLY, step);
   const app = await launch();
   const { page } = app;
   await page.getByTestId('file-menu').click();
   await page.getByText('新しい装置', { exact: true }).click();
   await page.getByTestId('empty-import').click();
-  await app.chooseFile(ASSEMBLY);
+  await app.chooseFile(step);
   await page.getByRole('alertdialog', { name: 'モデルの上方向を選んでください' }).getByRole('button', { name: '取り込む' }).click();
   await expect(page.getByText('「as1-oc-214.stp」を取り込みました', { exact: true })).toBeVisible({ timeout: 60_000 });
 

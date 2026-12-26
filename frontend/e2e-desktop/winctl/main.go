@@ -22,13 +22,14 @@ import (
 const (
 	timeout = 30 * time.Second
 	poll    = 50 * time.Millisecond
-	// 決定ボタンが効かなかったときに押し直すまでの時間
+	// 決定ボタンを押しても閉じないときに押し直すまでの時間
 	retry = 2 * time.Second
 
 	dialogClass = "#32770"
 	appClass    = "WailsWebviewWindow"
 
 	wmClose   = 0x0010
+	wmSetText = 0x000C
 	wmGetText = 0x000D
 	emSetSel  = 0x00B1
 	bmClick   = 0x00F5
@@ -110,9 +111,15 @@ func boxText(box uintptr) string {
 	return syscall.UTF16ToString(buf[:n])
 }
 
-// typeText は 1 文字ずつ打ち込む。WM_SETTEXT で置き換えると、保存の画面は表示だけが変わり、
-// 元の名前のまま既定の場所へ保存する。
-func typeText(box uintptr, s string) {
+// enterText は、ファイル名の欄を s に置き換える。
+// 開く画面は一度に置き換える。1 文字ずつでは入力候補を調べるたびに待たされ、30 秒を超えることがある。
+// 保存の画面は 1 文字ずつ打ち込む。一度に置き換えると表示だけが変わり、元の名前のまま既定の場所へ保存する。
+func enterText(box uintptr, s string) {
+	if id, _, _ := getDlgCtrlID.Call(box); id == openNameBox {
+		chars := append(utf16.Encode([]rune(s)), 0)
+		sendMessage.Call(box, wmSetText, 0, uintptr(unsafe.Pointer(&chars[0])))
+		return
+	}
 	sendMessage.Call(box, emSetSel, 0, ^uintptr(0)) // 今の名前をすべて選ぶ
 	for _, c := range utf16.Encode([]rune(s)) {
 		sendMessage.Call(box, wmChar, uintptr(c), 1)
@@ -135,8 +142,8 @@ func chooseFile(pid uint32, path string) error {
 		case box == 0:
 			step = "ファイル名の欄を探しています"
 		case boxText(box) != path:
-			step = "ファイル名を入力しています"
-			typeText(box, path)
+			step = fmt.Sprintf("ファイル名を入力しています（今の欄：%q）", boxText(box))
+			enterText(box, path)
 		case time.Since(pressed) > retry:
 			step = "決定ボタンを押して、画面が閉じるのを待っています"
 			// 画面が閉じるのを待たずに戻るよう、送るだけにする
