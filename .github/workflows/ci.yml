@@ -149,9 +149,14 @@ jobs:
         env:
           CGO_ENABLED: '0'
         run: go install github.com/wailsapp/wails/v3/cmd/wails3@${{ env.WAILS_VERSION }}
+      # main と services は Wails（Linux では GTK・WebKitGTK）に依存するため、vet と単体テストは画面と無関係な internal を対象にする。
       # e2e タグは、テストから画面を操作する口を開ける。配布するビルド（release.yml）には付けない。
-      - name: テスト用の実行ファイルをビルド
-        run: ~/go/bin/wails3 task windows:build ARCH=amd64 EXTRA_TAGS=e2e FRONTEND_DEPS_INSTALLED=true
+      - name: vet・単体テストと、テスト用の実行ファイルのビルド
+        run: |
+          (go vet ./internal/... && go test ./internal/...) &
+          test_pid=$!
+          ~/go/bin/wails3 task windows:build ARCH=amd64 EXTRA_TAGS=e2e FRONTEND_DEPS_INSTALLED=true
+          wait "$test_pid"
       # Windows ランナーで依存関係を入れ直さずに済むよう、テストに要るものだけをまとめて渡す。
       - name: Windows 版 E2E の一式をまとめる
         run: |
@@ -168,11 +173,6 @@ jobs:
           path: desktop-e2e.tgz
           compression-level: 0
           retention-days: 1
-      # main と services は Wails（Linux では GTK・WebKitGTK）に依存するため、画面と無関係な internal を対象にする
-      - name: go vet
-        run: go vet ./internal/...
-      - name: 単体テスト
-        run: go test ./internal/...
 
   desktop:
     # ブラウザ版の E2E では通らない、WebView2・Windows のファイル選択画面・Go 側の保存を確かめる。
