@@ -33,6 +33,7 @@ import { isDirty, useDocument } from '../store/documentStore';
 import { useMcp } from '../store/mcpStore';
 import { useUi } from '../store/uiStore';
 import { useDockState, useNarrow } from '../viewport/dock';
+import { notify } from './feedback';
 import { Btn, IconBtn, inputClass, Tag } from './kit';
 import { ProposalMenu } from './ProposalMenu';
 
@@ -41,11 +42,12 @@ function useSaveState(): { text: string; tone: string; title: string } {
   const state = useDocument((s) => s.save);
   const filePath = useDocument((s) => s.filePath);
   const hold = useDocument((s) => s.holdAutoSave);
+  const narrow = useNarrow();
   const title = state.status === 'error' ? state.message : filePath ? `${filePath}${hold ? '（一度保存すると、自動保存を始めます）' : ''}` : '保存先はまだ決まっていません（Ctrl+S で保存）';
   if (state.status === 'saving') return { text: '保存中…', tone: 'text-text-2', title };
   if (state.status === 'error') return { text: '保存失敗', tone: 'text-err', title };
   if (dirty) return { text: '未保存の変更', tone: 'text-warn', title };
-  if (!filePath) return { text: 'まだ保存していません', tone: 'text-text-3', title };
+  if (!filePath) return { text: narrow ? '未保存' : 'まだ保存していません', tone: 'text-text-3', title };
   const at = state.status === 'saved' ? ` ${new Date(state.at).toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' })}` : '';
   return { text: `保存済み${at}`, tone: 'text-ok', title };
 }
@@ -271,6 +273,9 @@ function MoreMenu() {
   );
 }
 
+/** 部品のない装置で、まだ使えないボタンを押したとき。 */
+const needParts = (title: string) => notify('info', title, '部品を置くか、CADを取り込むと使えます。');
+
 export function Header() {
   const canUndo = useDocument((s) => s.past.length > 0);
   const canRedo = useDocument((s) => s.future.length > 0);
@@ -311,10 +316,10 @@ export function Header() {
           on={comparing}
           aria-pressed={comparing}
           aria-label="案を比べる"
-          title={single ? '案を比べる（Ctrl+4）：案を2つ以上作ると、並べて比べられます' : '案を比べる（Ctrl+4）'}
-          disabled={nothing && single}
+          aria-disabled={(nothing && single) || undefined}
+          title={nothing && single ? '案を比べる：部品を置くと使えます' : single ? '案を比べる（Ctrl+4）：案を2つ以上作ると、並べて比べられます' : '案を比べる（Ctrl+4）'}
           icon={<SquareMultiple20Regular />}
-          onClick={() => useUi.getState().setMode('compare')}
+          onClick={() => (nothing && single ? needParts('案を比べられません') : useUi.getState().setMode('compare'))}
         >
           {narrow ? null : '案を比べる'}
         </Btn>
@@ -323,10 +328,11 @@ export function Header() {
           kind="quiet"
           testId="presentation"
           aria-label="見せる"
-          title="見せる（F11）：パネルを隠して3Dだけを映します"
-          disabled={nothing}
+          aria-disabled={nothing || undefined}
+          title={nothing ? '見せる：部品を置くと使えます' : '見せる（F11）：パネルを隠して3Dだけを映します'}
           icon={<SlidePlay20Regular />}
           onClick={(e) => {
+            if (nothing) return needParts('見せるものがありません');
             e.currentTarget.blur();
             useUi.getState().setPresentation(true);
           }}

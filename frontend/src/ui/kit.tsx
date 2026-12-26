@@ -28,7 +28,7 @@ export function Btn({ kind = 'plain', small, on, icon, testId, className = '', c
       type="button"
       data-testid={testId}
       {...rest}
-      className={`focus-ring tactile inline-flex min-w-0 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border [&>svg]:shrink-0 disabled:pointer-events-none disabled:opacity-40 ${
+      className={`focus-ring tactile inline-flex min-w-0 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border [&>svg]:shrink-0 disabled:pointer-events-none disabled:opacity-40 aria-disabled:opacity-40 ${
         small ? 'h-7 px-2.5 text-[12px] [&>svg]:h-4 [&>svg]:w-4' : 'h-8 px-3 text-[13px] [&>svg]:h-[18px] [&>svg]:w-[18px]'
       } ${on ? ON : KIND[kind]} ${className}`}
     >

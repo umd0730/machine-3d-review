@@ -61,6 +61,15 @@ test('小さい画面：1366×768・拡大率125%相当でもヘッダーが画�
     expect(box.x, `${id} が左隣と重なっている`).toBeGreaterThanOrEqual(right - 1);
     right = box.x + box.width;
   }
+  // 保存の状態の文字が、ファイルメニューのボタンからはみ出して保存ボタンに重ならない
+  const status = (await page.getByTestId('save-status').boundingBox())!;
+  const saveButton = (await page.getByTestId('save').boundingBox())!;
+  const statusRight = await page.getByTestId('save-status').evaluate((el) => {
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    return range.getBoundingClientRect().right;
+  });
+  expect(Math.max(status.x + status.width, statusRight)).toBeLessThanOrEqual(saveButton.x);
   // 両側のパネルを開いていても、3D ツールと視点ボタンが、互いにもパネルにも重ならない
   await page.getByTestId('mode-model').click();
   await page.getByTestId('tree-work').click();

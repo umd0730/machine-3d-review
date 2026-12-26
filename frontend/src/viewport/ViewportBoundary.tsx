@@ -19,7 +19,7 @@ export class ViewportBoundary extends Component<{ children: ReactNode }, { error
         <div className="glass-island max-w-[420px] rounded-2xl p-5 text-[13px] text-text">
           <h2 className="mb-2 text-[15px] font-semibold">3D表示を続けられません</h2>
           <p className="mb-1 text-text-2">編集内容は残っています。先に保存してから、再表示してください。繰り返す場合は、直前に取り込んだモデルを「元に戻す」で外してください。</p>
-          <p className="mb-3 break-all text-[11px] text-text-3">{this.state.error.message}</p>
+          <p className="mb-3 break-all text-[12px] text-text-3">{this.state.error.message}</p>
           <button type="button" onClick={() => this.setState({ error: null })} className="focus-ring tactile h-8 rounded-full bg-accent px-4 text-[12px] font-semibold text-on-accent">
             再表示する
           </button>

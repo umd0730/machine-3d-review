@@ -101,17 +101,19 @@ function MenuBody({ close }: { close: () => void }) {
                   <IconBtn small label={`案${p.no}の名前を変更`} onClick={() => setRenaming(p.id)}>
                     <Edit16Regular />
                   </IconBtn>
-                  <IconBtn
-                    small
-                    label={`案${p.no}を削除`}
-                    disabled={doc.proposals.length < 2}
-                    onClick={() => {
-                      close();
-                      void deleteProposal(p.id);
-                    }}
-                  >
-                    <Delete16Regular />
-                  </IconBtn>
+                  {/* 最後の1案は消せないため、案が2つ以上のときだけ出す */}
+                  {doc.proposals.length > 1 ? (
+                    <IconBtn
+                      small
+                      label={`案${p.no}を削除`}
+                      onClick={() => {
+                        close();
+                        void deleteProposal(p.id);
+                      }}
+                    >
+                      <Delete16Regular />
+                    </IconBtn>
+                  ) : null}
                 </>
               )}
             </li>

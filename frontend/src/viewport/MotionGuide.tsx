@@ -196,7 +196,7 @@ function Handle({ action, guide }: { action: Action; guide: Guide }) {
         </mesh>
       </group>
       <Html position={tip} zIndexRange={[4, 0]} style={{ pointerEvents: 'none', transform: 'translate(18px, 10px)' }}>
-        <span data-testid="motion-tip" className="glass-pill num block whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold text-text">
+        <span data-testid="motion-tip" className="glass-pill num block whitespace-nowrap rounded-full px-2 py-0.5 text-[12px] font-semibold text-text">
           {Math.round(action.distance * 10) / 10} {rotary ? '°' : 'mm'}
         </span>
       </Html>

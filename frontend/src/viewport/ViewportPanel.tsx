@@ -54,7 +54,7 @@ function Scene() {
       <PoseUpdater />
       <ContactWatcher />
       <group userData={EDITING_AID}>
-        <SelectionBoxes />
+        {presentation ? null : <SelectionBoxes />}
         <Gizmo />
         <ContactPatches />
         <MateMarker />
@@ -74,7 +74,7 @@ function Scene() {
       <PinProjector />
       {hasParts && !presentation && (
         <GizmoHelper alignment="bottom-right" margin={[dock.right + 49, dock.bottom + 104]}>
-          <GizmoViewport axisColors={['#f87171', '#34d399', '#60a5fa']} labelColor={dark ? '#0b0b0c' : '#ffffff'} />
+          <GizmoViewport axisColors={['#f87171', '#34d399', '#60a5fa']} labelColor="#0b0b0c" />
         </GizmoHelper>
       )}
     </>
@@ -118,7 +118,7 @@ function Pins() {
               className="group focus-ring pointer-events-auto absolute bottom-0 left-0 flex -translate-x-[13px] items-center gap-1.5"
             >
               <span
-                className="grid h-[26px] w-[26px] rotate-[-45deg] place-items-center rounded-[50%_50%_50%_5px] text-[11px] font-bold text-[#0b0b0c] shadow-[0_2px_8px_rgba(0,0,0,0.45)] transition-transform group-hover:scale-110"
+                className="grid h-[26px] w-[26px] rotate-[-45deg] place-items-center rounded-[50%_50%_50%_5px] text-[12px] font-bold text-on-status shadow-[0_2px_8px_rgba(0,0,0,0.45)] transition-transform group-hover:scale-110"
                 style={{ background: st.color, outline: sel ? '2px solid var(--text)' : undefined, outlineOffset: 2 }}
               >
                 <span className="num rotate-45">{r.no}</span>

@@ -166,7 +166,8 @@ function PickList({ items, left, tinted }: { items: ComparedProposal[]; left: nu
     <section aria-label="比べる案" className="thin-scroll flex min-h-0 flex-col gap-2 overflow-y-auto border-r border-line bg-panel-solid px-4 py-3.5" style={{ width: left }}>
       <div>
         <h2 className="text-[15px] font-semibold text-text">案を比べる</h2>
-        <p className={`mt-0.5 ${helpClass}`}>左端の案を基準に違いを出します。{doc.proposals.length > MAX_COMPARE ? `並べられるのは ${MAX_COMPARE} 案までです。` : ''}</p>
+        <p className={`mt-0.5 ${helpClass}`}>左端の案を基準に違いを出します。{doc.proposals.length > MAX_COMPARE ? `並べられるのは ${MAX_COMPARE} 案までです。` : ''}
+          {ids.length === 1 && doc.proposals.length > 1 ? '最後の1案は外せません。' : ''}</p>
       </div>
       <div className="flex flex-col">
         {proposalTree(doc.proposals).map(({ proposal: p }) => {
