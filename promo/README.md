@@ -4,12 +4,12 @@
 
 - `machine-review-promo-60s-4k.mp4`：3840×2160。動画サイトへの登録や大きい画面での再生用
 - `machine-review-promo-60s.mp4`：1920×1080。4K版と同じ内容で、4Kの画像から縮小して作る
-- `machine-review-promo-60s-github.mp4`：1920×1080・30fps・約9MB。GitHubに添付してREADMEで再生するための版。作り直したときは、GitHubの編集画面に添付し直し、ルートの `README.md` のURLを差し替える
+- `machine-review-promo-60s-github.mp4`：1920×1080・30fps・約9MB。GitHubに添付してREADMEで再生するための動画。作り直したときは、GitHubの編集画面に添付し直し、ルートの `README.md` のURLを差し替える
 - [machine-review-loop.webp](machine-review-loop.webp)：1200×675・約10秒・音なし。READMEの先頭で自動で動くループ画像
 
 アプリの実画面をブラウザ版で動かし、1コマずつ撮影して編集しています。3D・画面・操作・サイクルタイムの値は、すべてアプリが実際に出したものです（AIの画面を除く）。装置は `samples/rotary-assembly_animated.glb` です。
 
-> **作り直す前に**：撮影用のスクリプト（`machine.mjs`・`capture.mjs`）は、座標をZ上に変える前の版（Yが上）に合わせた配置・カメラ・AIの回答を使っています。また、`capture.mjs` と `harness.mjs` は、画面の構成を見直す前のボタンやパネル（`data-testid`）を操作します。今のアプリで撮り直すには、座標をZ上に直し、操作の手順を今の画面に合わせる必要があります。公開中の動画とループ画像は、変更前の画面です。
+> **作り直す前に**：撮影用のスクリプト（`machine.mjs`・`capture.mjs`）は、座標をZ上に変える前のバージョン（Yが上）に合わせた配置・カメラ・AIの回答を使っています。また、`capture.mjs` と `harness.mjs` は、画面の構成を見直す前のボタンやパネル（`data-testid`）を操作します。今のアプリで撮り直すには、座標をZ上に直し、操作の手順を今の画面に合わせる必要があります。公開中の動画とループ画像は、変更前の画面です。
 
 ## 構成
 

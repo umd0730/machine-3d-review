@@ -27,7 +27,7 @@ encode() { # 出力名 crf 映像フィルター 上限ビットレート
 encode machine-review-promo-60s 15 "scale=1920:1080:flags=lanczos," 30M
 encode machine-review-promo-60s-4k 17 "" 70M
 
-# GitHubに添付できる10MB未満の版（無料プランの上限）
+# GitHubに添付できる10MB未満の動画（無料プランの上限）
 for pass in 1 2; do
   [ $pass = 1 ] && OUT=(-an -f null -) || OUT=(-c:a aac -b:a 96k -movflags +faststart promo/machine-review-promo-60s-github.mp4)
   "$FF" -y -loglevel error -i promo/machine-review-promo-60s-4k.mp4 -vf "fps=30,scale=1920:-2:flags=lanczos" \
