@@ -79,6 +79,8 @@ export class DesktopApp {
       await expect.poll(() => !!find(), { message: 'アプリの画面が開くこと', timeout: 30_000 }).toBe(true);
       const app = new DesktopApp(find()!, browser, child, mcpPort, () => output);
       await expect(app.page.getByTestId('save-status')).toBeVisible({ timeout: 60_000 });
+      // キー操作は、画面が出た少し後に使えるようになる。その直後に付く印を待つ（App.tsx）
+      await expect(app.page.locator('html')).toHaveAttribute('data-theme', /./);
       return app;
     } catch (e) {
       await killTree(child);
