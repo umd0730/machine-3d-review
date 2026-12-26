@@ -9,5 +9,5 @@ export default defineConfig({
   expect: { timeout: 20_000 },
   // ウィンドウとファイル選択画面を操作するため、同時に 1 つだけ動かす
   workers: 1,
-  reporter: [['list', { printSteps: true }]],
+  reporter: [['list'], ['./e2e-desktop/steps.ts']],
 });

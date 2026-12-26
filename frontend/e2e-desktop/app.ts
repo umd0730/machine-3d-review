@@ -69,12 +69,12 @@ export class DesktopApp {
 
   /** Windows のファイル選択画面に path を入力して決定する。 */
   async chooseFile(path: string) {
-    await windows('dialog', '-ProcessId', String(this.process.pid), '-Path', path);
+    await test.step('ファイル選択画面の操作', () => windows('dialog', '-ProcessId', String(this.process.pid), '-Path', path));
   }
 
   /** ウィンドウの × ボタンと同じ操作で閉じる。未保存なら、アプリは確認を出して開いたままになる。 */
   async requestClose() {
-    await windows('close', '-ProcessId', String(this.process.pid));
+    await test.step('×ボタンの操作', () => windows('close', '-ProcessId', String(this.process.pid)));
   }
 
   get running() {
@@ -139,7 +139,7 @@ export const test = base.extend<Fixtures>({
   launch: async ({ dir }, provide, info) => {
     const apps: DesktopApp[] = [];
     await provide(async () => {
-      const app = await DesktopApp.launch(join(dir, 'LocalAppData'));
+      const app = await test.step('アプリの起動', () => DesktopApp.launch(join(dir, 'LocalAppData')));
       apps.push(app);
       return app;
     });
@@ -148,7 +148,9 @@ export const test = base.extend<Fixtures>({
       const path = info.outputPath('screen.png');
       await windows('screenshot', '-Path', path).then(() => info.attach('screen', { path }), (e: unknown) => console.warn(String(e)));
     }
-    for (const app of apps) await app.dispose();
+    await test.step('アプリの終了', async () => {
+      for (const app of apps) await app.dispose();
+    });
   },
 });
 export { expect };
