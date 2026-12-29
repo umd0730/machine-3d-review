@@ -3,6 +3,9 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import wails from '@wailsio/runtime/plugins/vite';
 import { defineConfig } from 'vite';
+import { licenseNotices } from './scripts/license-notices.mjs';
+
+const notices = licenseNotices();
 
 export default defineConfig({
   base: './',
@@ -14,7 +17,8 @@ export default defineConfig({
   build: {
     chunkSizeWarningLimit: 4000,
   },
-  plugins: [react(), tailwindcss(), wails('./bindings')],
+  plugins: [react(), tailwindcss(), wails('./bindings'), notices.main],
+  worker: { plugins: () => [notices.worker()] },
   test: {
     include: ['src/**/*.test.ts'],
     environment: 'node',

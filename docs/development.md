@@ -160,7 +160,8 @@ assets/<sha256先頭16桁>.<拡張子>    取り込んだCADファイル（内�
 - **アプリアイコン**：元データは `build/appicon.svg` です。変更した場合は 1024×1024 の `build/appicon.png` を書き出し、`wails3 task common:generate:icons` で `build/windows/icon.ico` を再生成します。画面左上のロゴとファビコンは `frontend/public/appicon.svg` を使うため、同じ内容にそろえてください。
 - **サンプル CAD**：`samples/` 内のサンプル CAD（`rotary-assembly_animated.glb` を除く生成物）は `node frontend/scripts/make-samples.mjs` で再生成できます。
 - **紹介動画とループ画像**：生成手順・構成・編集箇所は [promo/README.md](../promo/README.md) を参照してください。
-- **同梱ファイル（STEP 読み込み・ライセンス）**：`frontend/scripts/copy-vendor.mjs`（`predev` / `prebuild` / `prebuild:dev` で自動実行）が、STEP 読み込み部品（`frontend/occt/prebuilt/`）を `frontend/public/occt/` へ、`geist`・`@fontsource-variable/noto-sans-jp`・`occt-import-js`・OCCT のライセンス全文を `frontend/public/licenses/` へ複製します。
+- **同梱ファイル（STEP 読み込み・ライセンス）**：`frontend/scripts/copy-vendor.mjs`（`predev` / `prebuild` / `prebuild:dev` で自動実行）が、STEP 読み込み部品（`frontend/occt/prebuilt/`）を `frontend/public/occt/` へ、アプリ本体（`LICENSE`・`NOTICE`）と STEP 読み込み部品・フォント・Tailwind CSS・Go のライブラリのライセンス全文を `frontend/public/licenses/` へ複製します。アプリの「ライセンス」画面がこれを表示します。
+- **ライセンス一覧の更新**：npm のライブラリはビルド時に自動でまとめます（`frontend/scripts/license-notices.mjs`）。ライセンス文のないパッケージがあるとビルドが止まるので、配布元から写して `licenses/npm/` に置きます。`go.mod` の依存を変えたら `node frontend/scripts/make-go-licenses.mjs` を実行します（忘れると単体テストが失敗します）。
 - **STEP 読み込み部品の更新**：ふだんの開発・CI・リリースでは、リポジトリに入っているビルド済みファイルを使います。OCCT の更新や入口の変更で作り直すときだけ Docker が必要です。手順と確認方法は [frontend/occt/README.md](../frontend/occt/README.md) を参照してください。
 
 ## CI/CD とリリース手順（GitHub Actions）
@@ -168,7 +169,7 @@ assets/<sha256先頭16桁>.<拡張子>    取り込んだCADファイル（内�
 | ワークフロー | きっかけ | 内容 |
 | --- | --- | --- |
 | `.github/workflows/ci.yml` | `main` への push、プルリクエスト、手動 | フロントエンドの型チェック・lint・単体テスト・E2E、Go（`internal/`）の vet と単体テスト、Windows ランナーでの Windows版 E2E |
-| `.github/workflows/release.yml` | `v` で始まるタグの push（例：`v0.3.2`）、手動 | Windows ランナーで検証後に `wails3 task windows:package ARCH=amd64` でインストーラーを作成し、SHA-256 とともに同じタグの GitHub Release に添付（Release が無ければ下書きを作成）。手動実行時は Artifacts（30日保存）に出力 |
+| `.github/workflows/release.yml` | `v` で始まるタグの push（例：`v0.3.2`）、手動 | Windows ランナーで検証後に `wails3 task windows:package ARCH=amd64` でインストーラーを作成し、SHA-256 とともに同じタグの GitHub Release に添付（Release が無ければ下書きを作成）。続けて STEP 読み込み部品のソースも添付（失敗したら公開せずに、このジョブをやり直す）。手動実行時は Artifacts（30日保存）に出力 |
 
 ### CI の E2E を再現する
 

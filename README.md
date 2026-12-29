@@ -81,13 +81,18 @@ https://github.com/user-attachments/assets/2a4a8824-8cf7-4b66-bb88-907fb335aa15
 
 ## ライセンス
 
+Machine Review は [Apache License 2.0](LICENSE) で公開しています（© 2026 yumd）。商用利用、改変、改変したものの販売ができます。配るときは、ライセンス文と [NOTICE](NOTICE) の表示を残し、変更したファイルには変更した旨を書いてください。
+
+次の同梱物には Apache License 2.0 ではなく、それぞれのライセンスが適用されます。改変して配る場合も、この条件を守る必要があります。
+
 | 同梱コンポーネント | ライセンス | 備考 |
 | --- | --- | --- |
-| occt-import-js / Open CASCADE Technology | LGPL-2.1（OCCT は例外条項付き） | STEP 読み込み用。差し替え可能な別ファイル（`occt/`）として同梱。詳細は [frontend/occt/README.md](frontend/occt/README.md) |
+| occt-import-js / Open CASCADE Technology（`frontend/occt/`） | LGPL-2.1（OCCT は例外条項付き） | STEP 読み込み用。アプリの exe に含まれ、ソースはインストーラーと同じ [Release](https://github.com/umd0730/machine-3d-review/releases) に添付します。詳細は [frontend/occt/README.md](frontend/occt/README.md) |
 | Geist / Geist Mono | SIL Open Font License 1.1 | UI フォント（英数字） |
 | Noto Sans JP | SIL Open Font License 1.1 | UI フォント（日本語） |
+| npm と Go の各ライブラリ | MIT・BSD・Apache 2.0 など | |
 
-ライセンス全文は配布物内の `licenses/` に含まれます。
+ライセンス全文は、アプリ右上の「…」→「ライセンス」で読めます。
 
 ---
 

@@ -330,7 +330,7 @@ export function trapDialogKeys(e: KeyboardEvent, root: HTMLElement | null, onClo
   e.stopPropagation();
   if (e.key === 'Escape' && !e.nativeEvent.isComposing) onClose();
   if (e.key !== 'Tab' || !root) return;
-  const items = [...root.querySelectorAll<HTMLElement>('button, input, textarea, summary')].filter((x) => !x.hasAttribute('disabled') && x.offsetParent && x.tabIndex >= 0);
+  const items = [...root.querySelectorAll<HTMLElement>('button, input, textarea, summary, pre[tabindex]')].filter((x) => !x.hasAttribute('disabled') && !x.closest('[inert]') && x.offsetParent && x.tabIndex >= 0);
   const [first, last] = [items[0], items[items.length - 1]];
   // Fluent UI は画面の端の要素で Tab を先に受けてフォーカスを移すため、今のフォーカスではなく押された要素で判断する
   const active = e.target;

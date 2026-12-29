@@ -170,3 +170,19 @@ test('CAD取込：STEPの組立を取り込んで選び、保存して開き直�
   expect(kept.name).toBe('開けなかった後');
   expect(kept.assets).toHaveLength(1);
 });
+
+test('ライセンス：exe に含めた全文を画面で読める', async ({ launch }) => {
+  const { page } = await launch();
+  await expect(page.getByTestId('cycle-time')).toContainText('2.77');
+  await page.getByTestId('more-menu').click();
+  await page.getByTestId('license').click();
+  const dialog = page.getByTestId('license-dialog');
+  const sections = {
+    app: 'Apache License',
+    step: 'GNU LESSER GENERAL PUBLIC LICENSE',
+    screen: '@react-three/fiber',
+    host: 'github.com/wailsapp/wails/v3',
+    fonts: 'SIL OPEN FONT LICENSE',
+  };
+  for (const [id, text] of Object.entries(sections)) await expect(dialog.getByTestId(`license-${id}`).locator('pre')).toContainText(text);
+});

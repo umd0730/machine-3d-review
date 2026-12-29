@@ -1,6 +1,7 @@
 // Ctrl+K / ⌘K コマンドパレット：部品検索・部品追加・モード切替・操作の即時実行。
 import {
   DocumentArrowUp20Regular,
+  DocumentText20Regular,
   ArrowSwap20Regular,
   Comment20Regular,
   Cube20Regular,
@@ -134,6 +135,7 @@ function CommandPaletteDialog() {
       { id: 'import', group: 'ファイル・表示', label: 'CADを取り込む（STEP・GLB・STL・OBJ）', shortcut: 'Ctrl+I', icon: <DocumentArrowUp20Regular />, run: () => importModels() },
       { id: 'settings', group: 'ファイル・表示', label: '設定（明るさ・自動保存・自分の名前・外部AIとの接続）', icon: <Settings20Regular />, run: () => ui.setSettingsOpen(true) },
       { id: 'help', group: 'ファイル・表示', label: '操作とショートカット', icon: <Keyboard20Regular />, run: () => ui.setHelpOpen(true) },
+      { id: 'license', group: 'ファイル・表示', label: 'ライセンス', icon: <DocumentText20Regular />, run: () => ui.setLicenseOpen(true) },
       { id: 'manuals', group: '使い方', label: 'マニュアル一覧', icon: <QuestionCircle20Regular />, run: () => useManual.getState().show(null) },
       ...MANUALS.map((m) => ({
         id: `manual-${m.id}`,
