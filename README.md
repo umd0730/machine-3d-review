@@ -1,7 +1,3 @@
-
-
-
-
 <div align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/hero-dark.svg">
@@ -61,7 +57,7 @@
 
 音が出ます。
 
-[https://github.com/user-attachments/assets/aa3a2062-05b3-4d1b-a921-87e7892772b8](https://github.com/user-attachments/assets/2a4a8824-8cf7-4b66-bb88-907fb335aa15)
+https://github.com/user-attachments/assets/2a4a8824-8cf7-4b66-bb88-907fb335aa15
 
 ## はじめ方
 
