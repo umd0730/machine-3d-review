@@ -1,5 +1,5 @@
 # v から始まるタグ（例：v0.2.0）を push すると、Windows 版をビルドして GitHub Release に添付する。
-# - 添付するのはインストーラー（PC 全体へのインストール。管理者権限が必要）。
+# - 添付するのはインストーラー（PC 全体へのインストール。管理者権限が必要）と、STEP 読み込み部品（LGPL-2.1）のソース。
 # - 同じタグの Release（下書き可）が既にあれば、そこへインストーラーと SHA-256 を上書き添付する。
 # - 無ければ下書きの Release を作って添付する。公開は内容を確認してから手動で行う。
 # Release の添付ファイルは Actions の成果物保存容量（Artifacts）を使わない。
@@ -112,6 +112,43 @@ jobs:
           path: |
             bin/${{ steps.meta.outputs.name }}.exe
             bin/${{ steps.meta.outputs.name }}.exe.sha256
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 30
+
+  # STEP 読み込み部品は LGPL-2.1 のため、インストーラーを配る場所でソースも受け取れるようにする。
+  # 失敗したときは下書きの Release にソースが無いので、公開せずにこのジョブをやり直す。
+  occt-source:
+    name: STEP 読み込み部品のソースを添付
+    needs: windows
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - name: ソース一式を作る
+        id: source
+        run: |
+          version=$(sed -n 's/.*define INFO_PRODUCTVERSION "\(.*\)".*/\1/p' build/windows/nsis/wails_tools.nsh)
+          file="machine3d-v${version}-occt-source.tar.gz"
+          SOURCE_ARCHIVE="$file" frontend/occt/build.sh "$RUNNER_TEMP/occt"
+          echo "file=$file" >> "$GITHUB_OUTPUT"
+      - name: GitHub Release に添付（タグ push 時）
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          FILE: ${{ steps.source.outputs.file }}
+        run: gh release upload "$TAG" "$FILE" --clobber
+      - name: 成果物として保存（手動実行時）
+        if: github.ref_type != 'tag'
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        with:
+          name: ${{ steps.source.outputs.file }}
+          path: ${{ steps.source.outputs.file }}
           if-no-files-found: error
           compression-level: 0
           retention-days: 30

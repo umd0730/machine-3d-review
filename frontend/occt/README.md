@@ -35,4 +35,8 @@ cd .. && node scripts/copy-vendor.mjs && npm test
 
 ## ライセンス
 
-occt-import-js と OCCT は LGPL-2.1（OCCT は例外条項付き）です。`step-session.cpp` と `CMakeLists.patch` も同じ LGPL-2.1 で公開します。アプリには差し替えられる別ファイル（`occt/occt-step.js`・`occt/occt-step.wasm`）として同梱しており、上の手順で作り直したものに置き換えられます。
+occt-import-js と OCCT は LGPL-2.1（OCCT は例外条項付き）です。`step-session.cpp` と `CMakeLists.patch` も同じ LGPL-2.1 で公開します。リポジトリのほかの部分に適用する Apache License 2.0 の対象外です。
+
+部品（`occt/occt-step.js`・`occt/occt-step.wasm`）はアプリの exe に含まれます。自分で変えた部品に差し替えるときは、上の手順で作り直してから、アプリをビルドし直します。
+
+インストーラーを配るときは、部品のソースも同じ場所で受け取れるようにします。`release.yml` は `SOURCE_ARCHIVE=<ファイル名> ./build.sh` で固めた `machine3d-v<バージョン>-occt-source.tar.gz` を Release に添付します。ほかの方法で配る場合も、このファイルを一緒に渡してください。

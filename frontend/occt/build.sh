@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # STEP 読込部品（prebuilt/occt-step.js と .wasm）を作り直す。Docker が必要。初回は 10〜20 分かかる。
 # 使い方： ./build.sh [作業フォルダ]   作業フォルダを残しておくと、次からは変えた部分だけを作り直す。
+# SOURCE_ARCHIVE=<ファイル名> を付けると、ビルドせずに部品のソース一式を固めて終わる（Docker は不要）。
 set -euo pipefail
 
 EMSDK_IMAGE=emscripten/emsdk:3.1.69
@@ -29,6 +30,12 @@ patch -s "$work/CMakeLists.txt" "$here/CMakeLists.patch"
 copy_if_changed() { cmp -s "$1" "$2" || cp "$1" "$2"; }
 copy_if_changed "$work/CMakeLists.txt" "$src/CMakeLists.txt"
 copy_if_changed "$here/step-session.cpp" "$src/occt-import-js/src/step-session.cpp"
+
+# LGPL-2.1 の部品を配るときは、変更を加えたソースも同じ場所で受け取れるようにする（release.yml）
+if [ -n "${SOURCE_ARCHIVE:-}" ]; then
+  tar -czf "$SOURCE_ARCHIVE" --exclude=.git -C "$work" src -C "$here" build.sh CMakeLists.patch step-session.cpp README.md
+  exit 0
+fi
 
 docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -e EM_CACHE=/work/emcache -v "$work:/work" -w /work/src "$EMSDK_IMAGE" \
   bash -c 'emcmake cmake -S . -B /work/out -DEMSCRIPTEN=1 -DCMAKE_BUILD_TYPE=Release && cmake --build /work/out -j"$(nproc)"'
