@@ -1,0 +1,212 @@
+# プッシュ・プルリクエストごとに、フロントエンドと Go の自動テストを実行する。
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  NODE_VERSION: '22'
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  frontend:
+    name: フロントエンド（型・lint・単体）
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci --prefer-offline --no-fund
+      - name: 同梱ファイル（STEP 読込 WASM・ライセンス）を配置
+        run: node scripts/copy-vendor.mjs
+      - name: 型チェック
+        run: npm run typecheck
+      - name: lint
+        run: npm run lint
+      - name: 単体テスト
+        run: npm test
+
+  e2e:
+    # 3D 描画で CPU を取り合わないよう各ランナーは 1 ワーカーとし、テストは所要時間で振り分ける。
+    name: E2E (${{ matrix.shard }}/${{ strategy.job-total }})
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - name: E2E 用の依存関係を復元
+        id: modules
+        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: frontend/node_modules
+          key: e2e-${{ runner.os }}-${{ runner.arch }}-node${{ env.NODE_VERSION }}-${{ hashFiles('frontend/package*.json', 'frontend/.npmrc') }}
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          # node_modules を復元できたときは npm のダウンロードキャッシュも取得する必要はない。
+          cache: ${{ steps.modules.outputs.cache-hit != 'true' && 'npm' || '' }}
+          cache-dependency-path: frontend/package-lock.json
+      - if: steps.modules.outputs.cache-hit != 'true'
+        run: npm ci --prefer-offline --no-audit --no-fund
+      # 全ランナーで同じ内容を圧縮・送信しない。型・lint・単体のジョブは毎回 npm ci で検証する。
+      - name: E2E 用の依存関係を保存
+        if: matrix.shard == 1 && steps.modules.outputs.cache-hit != 'true'
+        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: frontend/node_modules
+          key: ${{ steps.modules.outputs.cache-primary-key }}
+      - name: ブラウザ・日本語フォントの導入と本番ビルド
+        run: |
+          # Ubuntu ランナーの共有ライブラリを使い、全台での apt 更新を避ける。
+          npx playwright install chromium-headless-shell &
+          browser_pid=$!
+          (
+            # Playwright が導入する IPA ゴシックと同じ Ubuntu パッケージ。配布終了時は標準の導入に戻す。
+            font="$RUNNER_TEMP/ipa.deb"
+            if curl -fsSL --max-time 15 -o "$font" https://archive.ubuntu.com/ubuntu/pool/universe/f/fonts-ipafont/fonts-ipafont-gothic_00303-23ubuntu1_all.deb; then
+              echo "357e3b66847d7f906d50044e977077b81d6c5453c4a3beda06a1fd5621952cf7  $font" | sha256sum -c -
+              sudo dpkg -i "$font"
+            else
+              npx playwright install-deps chromium
+            fi
+          ) &
+          font_pid=$!
+          node scripts/copy-vendor.mjs
+          npx vite build
+          wait "$browser_pid"
+          wait "$font_pid"
+      - name: E2E
+        env:
+          E2E_PREVIEW: '1'
+        run: npm run e2e -- --fully-parallel --shard=${{ matrix.shard }}/${{ strategy.job-total }}
+      - name: 失敗時のトレースを保存
+        if: failure()
+        # 保存容量の上限などで失敗しても、テスト結果の判定は E2E ステップで決まるため止めない
+        continue-on-error: true
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        with:
+          name: playwright-test-results-${{ matrix.shard }}
+          path: frontend/test-results/
+          retention-days: 7
+
+  go:
+    # 同時に動かせるジョブは 20 個までのため、Windows 版 E2E 用のビルドもここで行い、ジョブを増やさない。
+    name: Go（vet・単体テスト）と Windows 版のビルド
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      WAILS_VERSION: v3.1.0
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
+        with:
+          go-version-file: go.mod
+          # Windows 向けのビルド結果もキャッシュに入るよう、go.sum だけのときとは別のキーにする
+          cache-dependency-path: |
+            go.sum
+            build/windows/Taskfile.yml
+      - name: E2E 用の依存関係を復元
+        id: modules
+        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: frontend/node_modules
+          key: e2e-${{ runner.os }}-${{ runner.arch }}-node${{ env.NODE_VERSION }}-${{ hashFiles('frontend/package*.json', 'frontend/.npmrc') }}
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - if: steps.modules.outputs.cache-hit != 'true'
+        working-directory: frontend
+        run: npm ci --prefer-offline --no-audit --no-fund
+      - name: Wails の CLI を復元
+        id: wails
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: ~/go/bin/wails3
+          key: wails3-${{ runner.os }}-${{ runner.arch }}-${{ env.WAILS_VERSION }}
+      - if: steps.wails.outputs.cache-hit != 'true'
+        env:
+          CGO_ENABLED: '0'
+        run: go install github.com/wailsapp/wails/v3/cmd/wails3@${{ env.WAILS_VERSION }}
+      # main と services は Wails（Linux では GTK・WebKitGTK）に依存するため、vet と単体テストは画面と無関係な internal を対象にする。
+      # e2e タグは、テストから画面を操作する口を開ける。配布するビルド（release.yml）には付けない。
+      - name: vet・単体テストと、テスト用の実行ファイルのビルド
+        run: |
+          (go vet ./internal/... && go test ./internal/...) &
+          test_pid=$!
+          ~/go/bin/wails3 task windows:build ARCH=amd64 EXTRA_TAGS=e2e FRONTEND_DEPS_INSTALLED=true
+          GOOS=windows CGO_ENABLED=0 go build -o bin/winctl.exe ./frontend/e2e-desktop/winctl
+          wait "$test_pid"
+      # Windows ランナーで依存関係を入れ直さずに済むよう、テストに要るものだけをまとめて渡す。
+      - name: Windows 版 E2E の一式をまとめる
+        run: |
+          tar -czf desktop-e2e.tgz \
+            bin/machine3d.exe bin/winctl.exe \
+            frontend/package.json frontend/playwright.desktop.config.ts \
+            frontend/e2e frontend/e2e-desktop frontend/src/viewport/placement.ts \
+            frontend/node_modules/@playwright frontend/node_modules/playwright frontend/node_modules/playwright-core \
+            frontend/node_modules/fflate frontend/node_modules/three/package.json frontend/node_modules/three/build \
+            frontend/node_modules/occt-import-js/test/testfiles/cax-if/as1-oc-214.stp
+      - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        with:
+          name: desktop-e2e
+          path: desktop-e2e.tgz
+          compression-level: 0
+          retention-days: 1
+
+  desktop:
+    # ブラウザ版の E2E では通らない、WebView2・Windows のファイル選択画面・Go 側の保存を確かめる。
+    name: Windows 版 E2E (${{ matrix.shard }}/${{ strategy.job-total }})
+    needs: go
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5
+        with:
+          name: desktop-e2e
+      - name: Windows 版 E2E
+        run: |
+          tar -xzf desktop-e2e.tgz
+          # 最初のファイル選択画面は開くまで数十秒かかるため、アプリの起動と並行して一度開いておく
+          Start-Process -NoNewWindow bin/winctl.exe warm
+          cd frontend
+          node node_modules/@playwright/test/cli.js test --config playwright.desktop.config.ts --fully-parallel --shard=${{ matrix.shard }}/${{ strategy.job-total }}
+      - name: 失敗時の画面を保存
+        if: failure()
+        continue-on-error: true
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        with:
+          name: desktop-test-results-${{ matrix.shard }}
+          path: frontend/test-results/desktop/
+          retention-days: 7

@@ -1,0 +1,11 @@
+<!-- アプリアイコンの元データ。変更したら Playwright 等で 1024×1024 の appicon.png に書き出し、wails3 task common:generate:icons で icon.ico を作り直す -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <!-- 白い背景でも形が分かるよう、縁に細い線を付ける -->
+  <rect x="76" y="76" width="872" height="872" rx="196" fill="#ffffff" stroke="#c9ced8" stroke-width="24"/>
+  <!-- isometric cube -->
+  <polygon points="512,212 788,371 512,530 236,371" fill="#a9c6ff"/>
+  <polygon points="236,371 512,530 512,848 236,689" fill="#4f8cff"/>
+  <polygon points="788,371 512,530 512,848 788,689" fill="#2a5fc4"/>
+  <!-- play triangle on right face -->
+  <polygon points="578,562 578,776 728,648" fill="#ffffff"/>
+</svg>

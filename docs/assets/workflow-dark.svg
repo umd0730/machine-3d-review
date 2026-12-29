@@ -1,0 +1,112 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 220" width="1200" height="220" role="img" aria-label="作業の流れ：01 構想モデルを組む → 02 動きと時間を測る → 03 CAD部品と入れ替える → 04 レビュー・案を比較する">
+  <defs>
+    <style>
+      .sans {
+        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Hiragino Kaku Gothic ProN', 'Yu Gothic UI', 'Meiryo', 'Noto Sans CJK JP', sans-serif;
+      }
+      .mono {
+        font-family: ui-monospace, 'SFMono-Regular', 'Cascadia Mono', 'Consolas', 'Noto Sans Mono CJK JP', monospace;
+      }
+    </style>
+  </defs>
+
+  <!-- 背景コンテナ -->
+  <rect x="1" y="1" width="1198" height="218" rx="16" fill="#0d0f14" stroke="#ffffff" stroke-opacity="0.1" stroke-width="1.2"/>
+
+  <!-- カード間の接続矢印 -->
+  <g stroke="#ffffff" stroke-opacity="0.28" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <line x1="294" y1="110" x2="314" y2="110"/>
+    <polyline points="309,105 315,110 309,115"/>
+    <line x1="590" y1="110" x2="610" y2="110"/>
+    <polyline points="605,105 611,110 605,115"/>
+    <line x1="886" y1="110" x2="906" y2="110"/>
+    <polyline points="901,105 907,110 901,115"/>
+  </g>
+
+  <!-- Step 01 -->
+  <g transform="translate(22, 22)">
+    <rect x="0" y="0" width="268" height="176" rx="12" fill="#141720" stroke="#ffffff" stroke-opacity="0.1" stroke-width="1"/>
+    <rect x="0" y="0" width="268" height="3" rx="1.5" fill="#60a5fa" fill-opacity="0.8"/>
+
+    <rect x="20" y="20" width="38" height="22" rx="6" fill="#60a5fa" fill-opacity="0.16"/>
+    <text x="39" y="35" text-anchor="middle" class="mono" font-size="11.5" font-weight="700" fill="#93c5fd">01</text>
+
+    <!-- アイコン：アイソメトリック部品 -->
+    <g transform="translate(216, 18)" stroke="#93c5fd" stroke-width="1.5" fill="none" stroke-linejoin="round">
+      <polygon points="16,2 30,10 16,18 2,10" fill="#60a5fa" fill-opacity="0.2"/>
+      <polygon points="2,10 16,18 16,32 2,24"/>
+      <polygon points="30,10 16,18 16,32 30,24"/>
+    </g>
+
+    <text x="20" y="82" class="sans" font-size="16.5" font-weight="700" fill="#fafafa">構想モデルを組む</text>
+    <text x="20" y="112" class="sans" font-size="12" fill="#b4b7c2">基本形状と20種類の部品を配置。</text>
+    <text x="20" y="134" class="sans" font-size="12" fill="#b4b7c2">面の吸着とすき間表示で位置合わせ。</text>
+    <text x="20" y="160" class="mono" font-size="10.5" fill="#7c8296">コンベア / シリンダ / ロボット / 架台</text>
+  </g>
+
+  <!-- Step 02 -->
+  <g transform="translate(318, 22)">
+    <rect x="0" y="0" width="268" height="176" rx="12" fill="#141720" stroke="#ffffff" stroke-opacity="0.1" stroke-width="1"/>
+    <rect x="0" y="0" width="268" height="3" rx="1.5" fill="#b3f5d5" fill-opacity="0.85"/>
+
+    <rect x="20" y="20" width="38" height="22" rx="6" fill="#34d399" fill-opacity="0.16"/>
+    <text x="39" y="35" text-anchor="middle" class="mono" font-size="11.5" font-weight="700" fill="#b3f5d5">02</text>
+
+    <!-- アイコン：ガントチャート -->
+    <g transform="translate(214, 20)">
+      <rect x="2" y="4" width="16" height="5" rx="2" fill="#b3f5d5"/>
+      <rect x="10" y="13" width="20" height="5" rx="2" fill="#60a5fa"/>
+      <rect x="18" y="22" width="14" height="5" rx="2" fill="#a78bfa"/>
+      <line x1="22" y1="0" x2="22" y2="30" stroke="#fb7185" stroke-width="1.5"/>
+    </g>
+
+    <text x="20" y="82" class="sans" font-size="16.5" font-weight="700" fill="#fafafa">動きと時間を測る</text>
+    <text x="20" y="112" class="sans" font-size="12" fill="#b4b7c2">直動・回転・ロボット搬送をつなぎ、</text>
+    <text x="20" y="134" class="sans" font-size="12" fill="#b4b7c2">目標サイクルタイムとの差を確認。</text>
+    <text x="20" y="160" class="mono" font-size="10.5" fill="#7c8296">工程表 + ガントチャート一体編集</text>
+  </g>
+
+  <!-- Step 03 -->
+  <g transform="translate(614, 22)">
+    <rect x="0" y="0" width="268" height="176" rx="12" fill="#141720" stroke="#ffffff" stroke-opacity="0.1" stroke-width="1"/>
+    <rect x="0" y="0" width="268" height="3" rx="1.5" fill="#a78bfa" fill-opacity="0.85"/>
+
+    <rect x="20" y="20" width="38" height="22" rx="6" fill="#a78bfa" fill-opacity="0.18"/>
+    <text x="39" y="35" text-anchor="middle" class="mono" font-size="11.5" font-weight="700" fill="#c4b5fd">03</text>
+
+    <!-- アイコン：CAD入れ替え -->
+    <g transform="translate(214, 18)" stroke="#c4b5fd" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="2" y="14" width="12" height="12" rx="2" stroke-dasharray="2.5 2"/>
+      <rect x="18" y="4" width="13" height="13" rx="2" fill="#a78bfa" fill-opacity="0.22"/>
+      <path d="M8,11 C8,6 12,5 15,6"/>
+      <polyline points="12,3 16,6 13,9"/>
+    </g>
+
+    <text x="20" y="82" class="sans" font-size="16.5" font-weight="700" fill="#fafafa">CAD部品と入れ替える</text>
+    <text x="20" y="112" class="sans" font-size="12" fill="#b4b7c2">届いた 3D CAD を通信なしで取り込み。</text>
+    <text x="20" y="134" class="sans" font-size="12" fill="#b4b7c2">元の部品の動きと指摘を引き継ぎ。</text>
+    <text x="20" y="160" class="mono" font-size="10.5" fill="#7c8296">STEP / GLB / glTF / STL / OBJ</text>
+  </g>
+
+  <!-- Step 04 -->
+  <g transform="translate(910, 22)">
+    <rect x="0" y="0" width="268" height="176" rx="12" fill="#141720" stroke="#ffffff" stroke-opacity="0.1" stroke-width="1"/>
+    <rect x="0" y="0" width="268" height="3" rx="1.5" fill="#fb7185" fill-opacity="0.85"/>
+
+    <rect x="20" y="20" width="38" height="22" rx="6" fill="#fb7185" fill-opacity="0.16"/>
+    <text x="39" y="35" text-anchor="middle" class="mono" font-size="11.5" font-weight="700" fill="#fda4af">04</text>
+
+    <!-- アイコン：4案比較＆ピン -->
+    <g transform="translate(215, 19)" stroke="#fda4af" stroke-width="1.5" fill="none">
+      <rect x="2" y="2" width="12" height="11" rx="2" fill="#fb7185" fill-opacity="0.2"/>
+      <rect x="17" y="2" width="12" height="11" rx="2"/>
+      <rect x="2" y="16" width="12" height="11" rx="2"/>
+      <rect x="17" y="16" width="12" height="11" rx="2"/>
+    </g>
+
+    <text x="20" y="82" class="sans" font-size="16.5" font-weight="700" fill="#fafafa">レビュー・案を比較する</text>
+    <text x="20" y="112" class="sans" font-size="12" fill="#b4b7c2">動作中の干渉を自動確認しピンで記録。</text>
+    <text x="20" y="134" class="sans" font-size="12" fill="#b4b7c2">分けた別案を最大4案並べて比較。</text>
+    <text x="20" y="160" class="mono" font-size="10.5" fill="#7c8296">1つの .m3r ファイルで共有</text>
+  </g>
+</svg>

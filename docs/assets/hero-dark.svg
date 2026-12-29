@@ -1,0 +1,290 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 340" width="1200" height="340" role="img" aria-label="Machine Review — Windows 向け 3D 設備レビューアプリ">
+  <defs>
+    <linearGradient id="bg-dark" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0b0c0f"/>
+      <stop offset="55%" stop-color="#101218"/>
+      <stop offset="100%" stop-color="#0d1117"/>
+    </linearGradient>
+    <radialGradient id="glow-mint" cx="78%" cy="22%" r="48%">
+      <stop offset="0%" stop-color="#b3f5d5" stop-opacity="0.14"/>
+      <stop offset="55%" stop-color="#60a5fa" stop-opacity="0.06"/>
+      <stop offset="100%" stop-color="#0b0c0f" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="stage-bg" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#12141c"/>
+      <stop offset="100%" stop-color="#0d0f15"/>
+    </linearGradient>
+    <linearGradient id="conveyor-top" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#272c3a"/>
+      <stop offset="100%" stop-color="#1e222e"/>
+    </linearGradient>
+    <linearGradient id="accent-line" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#b3f5d5" stop-opacity="0.9"/>
+      <stop offset="55%" stop-color="#60a5fa" stop-opacity="0.75"/>
+      <stop offset="100%" stop-color="#a78bfa" stop-opacity="0"/>
+    </linearGradient>
+    <clipPath id="stage-clip">
+      <rect x="618" y="24" width="546" height="292" rx="14"/>
+    </clipPath>
+    <clipPath id="viewport-clip">
+      <rect x="618" y="56" width="546" height="176"/>
+    </clipPath>
+    <!-- ロッドがシリンダ後端からはみ出さないように口より前側だけをクリップ -->
+    <clipPath id="rod-clip">
+      <polygon points="832,165 980,85 980,220 832,220"/>
+    </clipPath>
+    <style>
+      .sans {
+        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Hiragino Kaku Gothic ProN', 'Yu Gothic UI', 'Meiryo', 'Noto Sans CJK JP', sans-serif;
+      }
+      .mono {
+        font-family: ui-monospace, 'SFMono-Regular', 'Cascadia Mono', 'Consolas', 'Noto Sans Mono CJK JP', monospace;
+      }
+      .work-motion {
+        animation: workCycle 6s cubic-bezier(0.35, 0, 0.25, 1) infinite;
+      }
+      .rod-motion {
+        animation: rodCycle 6s cubic-bezier(0.35, 0, 0.25, 1) infinite;
+      }
+      .playhead-motion {
+        animation: playheadScan 6s linear infinite;
+      }
+      .pin-pulse {
+        animation: pinPulse 2.4s ease-out infinite;
+        transform-box: fill-box;
+        transform-origin: center;
+      }
+      @keyframes workCycle {
+        0%   { transform: translate(-64px, -37px); opacity: 1; }
+        38%  { transform: translate(0px, 0px); opacity: 1; }
+        48%  { transform: translate(0px, 0px); opacity: 1; }
+        74%  { transform: translate(56px, -32px); opacity: 1; }
+        90%  { transform: translate(56px, -32px); opacity: 1; }
+        95%  { transform: translate(56px, -32px); opacity: 0; }
+        96%  { transform: translate(-64px, -37px); opacity: 0; }
+        100% { transform: translate(-64px, -37px); opacity: 1; }
+      }
+      @keyframes rodCycle {
+        0%, 44%  { transform: translate(0px, 0px); }
+        74%      { transform: translate(54px, -31px); }
+        84%      { transform: translate(54px, -31px); }
+        96%, 100%{ transform: translate(0px, 0px); }
+      }
+      @keyframes playheadScan {
+        0%   { transform: translateX(0px); }
+        100% { transform: translateX(380px); }
+      }
+      @keyframes pinPulse {
+        0%   { transform: scale(1); opacity: 0.75; }
+        75%  { transform: scale(2.1); opacity: 0; }
+        100% { transform: scale(2.1); opacity: 0; }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .work-motion, .rod-motion, .playhead-motion, .pin-pulse {
+          animation: none;
+        }
+        .playhead-motion { transform: translateX(190px); }
+      }
+    </style>
+  </defs>
+
+  <!-- ベースカード -->
+  <rect x="1" y="1" width="1198" height="338" rx="20" fill="url(#bg-dark)" stroke="#ffffff" stroke-opacity="0.11" stroke-width="1.5"/>
+  <rect x="1" y="1" width="1198" height="338" rx="20" fill="url(#glow-mint)"/>
+
+  <!-- 微細な背景ドット -->
+  <g fill="#ffffff" fill-opacity="0.05">
+    <circle cx="44" cy="36" r="1.2"/><circle cx="76" cy="36" r="1.2"/><circle cx="108" cy="36" r="1.2"/><circle cx="140" cy="36" r="1.2"/>
+    <circle cx="44" cy="68" r="1.2"/><circle cx="76" cy="68" r="1.2"/><circle cx="108" cy="68" r="1.2"/>
+    <circle cx="44" cy="302" r="1.2"/><circle cx="76" cy="302" r="1.2"/><circle cx="108" cy="302" r="1.2"/><circle cx="140" cy="302" r="1.2"/>
+  </g>
+
+  <!-- 左側：ブランド＆スペック（垂直中央揃え） -->
+  <g transform="translate(54, 62)">
+    <!-- アプリアイコン（最新の白ベース build/appicon.svg に一致） -->
+    <g transform="scale(0.052)">
+      <rect x="76" y="76" width="872" height="872" rx="196" fill="#ffffff" stroke="#c9ced8" stroke-width="24"/>
+      <polygon points="512,212 788,371 512,530 236,371" fill="#a9c6ff"/>
+      <polygon points="236,371 512,530 512,848 236,689" fill="#4f8cff"/>
+      <polygon points="788,371 512,530 512,848 788,689" fill="#2a5fc4"/>
+      <polygon points="578,562 578,776 728,648" fill="#ffffff"/>
+    </g>
+
+    <!-- サブカテゴリーラベル（余白をタイトに調整） -->
+    <g transform="translate(66, 15)">
+      <rect x="0" y="0" width="192" height="24" rx="12" fill="#161922" stroke="#b3f5d5" stroke-opacity="0.32" stroke-width="1"/>
+      <circle cx="12" cy="12" r="3" fill="#b3f5d5"/>
+      <text x="21" y="16" class="sans" font-size="11.5" font-weight="600" fill="#b3f5d5">Windows 向け 3D 設備レビュー</text>
+    </g>
+
+    <!-- タイトル -->
+    <text x="0" y="120" class="sans" font-size="56" font-weight="700" fill="#fafafa" letter-spacing="-1.4">Machine Review</text>
+
+    <!-- アクセントアンダーライン -->
+    <rect x="0" y="140" width="280" height="2.5" rx="1.25" fill="url(#accent-line)"/>
+
+    <!-- スペックピル -->
+    <g transform="translate(0, 178)">
+      <rect x="0" y="0" width="186" height="34" rx="8" fill="#161821" stroke="#ffffff" stroke-opacity="0.12" stroke-width="1"/>
+      <circle cx="16" cy="17" r="3" fill="#60a5fa"/>
+      <text x="27" y="21.5" class="mono" font-size="12" fill="#d8dae2">Windows 10/11 64bit</text>
+
+      <rect x="198" y="0" width="128" height="34" rx="8" fill="#161821" stroke="#ffffff" stroke-opacity="0.12" stroke-width="1"/>
+      <circle cx="214" cy="17" r="3" fill="#34d399"/>
+      <text x="225" y="21.5" class="sans" font-size="12" font-weight="500" fill="#d8dae2">ネット接続不要</text>
+
+      <rect x="338" y="0" width="184" height="34" rx="8" fill="#161821" stroke="#ffffff" stroke-opacity="0.12" stroke-width="1"/>
+      <circle cx="354" cy="17" r="3" fill="#a78bfa"/>
+      <text x="365" y="21.5" class="mono" font-size="11.5" fill="#d8dae2">STEP / GLB / STL / OBJ</text>
+    </g>
+  </g>
+
+  <!-- 右側：アプリ 3D ビューポート & タイムライン モック -->
+  <g>
+    <rect x="618" y="24" width="546" height="292" rx="14" fill="url(#stage-bg)" stroke="#ffffff" stroke-opacity="0.12" stroke-width="1.2"/>
+
+    <g clip-path="url(#stage-clip)">
+      <!-- ミニヘッダーバー -->
+      <rect x="618" y="24" width="546" height="32" fill="#151821"/>
+      <line x1="618" y1="56" x2="1164" y2="56" stroke="#ffffff" stroke-opacity="0.09" stroke-width="1"/>
+
+      <!-- ウィンドウ制御ドット -->
+      <circle cx="636" cy="40" r="3.5" fill="#ffffff" fill-opacity="0.18"/>
+      <circle cx="649" cy="40" r="3.5" fill="#ffffff" fill-opacity="0.18"/>
+      <circle cx="662" cy="40" r="3.5" fill="#ffffff" fill-opacity="0.18"/>
+
+      <!-- 3ステップタブ -->
+      <g transform="translate(724, 30)">
+        <rect x="0" y="0" width="64" height="20" rx="5" fill="#ffffff" fill-opacity="0.04"/>
+        <text x="32" y="13.5" text-anchor="middle" class="sans" font-size="10.5" fill="#8e919c">1 モデル</text>
+
+        <rect x="70" y="0" width="64" height="20" rx="5" fill="#b3f5d5" fill-opacity="0.16" stroke="#b3f5d5" stroke-opacity="0.45" stroke-width="0.8"/>
+        <text x="102" y="13.5" text-anchor="middle" class="sans" font-size="10.5" font-weight="600" fill="#b3f5d5">2 動作</text>
+
+        <rect x="140" y="0" width="68" height="20" rx="5" fill="#ffffff" fill-opacity="0.04"/>
+        <text x="174" y="13.5" text-anchor="middle" class="sans" font-size="10.5" fill="#8e919c">3 レビュー</text>
+      </g>
+
+      <!-- サイクルタイム表示 -->
+      <g transform="translate(1038, 31)">
+        <rect x="0" y="0" width="114" height="19" rx="5" fill="#34d399" fill-opacity="0.12" stroke="#34d399" stroke-opacity="0.35" stroke-width="0.8"/>
+        <circle cx="11" cy="9.5" r="2.8" fill="#34d399"/>
+        <text x="20" y="13" class="mono" font-size="10.5" font-weight="600" fill="#b3f5d5">2.77s / 3.00s</text>
+      </g>
+
+      <!-- 3D ビューポート領域 -->
+      <g clip-path="url(#viewport-clip)">
+        <g transform="translate(0, -18)">
+          <!-- アイソメトリック床グリッド -->
+          <g stroke="#ffffff" stroke-opacity="0.055" stroke-width="1">
+            <line x1="690" y1="110" x2="1070" y2="330"/>
+            <line x1="740" y1="90" x2="1120" y2="310"/>
+            <line x1="790" y1="70" x2="1170" y2="290"/>
+            <line x1="840" y1="50" x2="1220" y2="270"/>
+            <line x1="640" y1="130" x2="1020" y2="350"/>
+            <line x1="930" y1="70" x2="550" y2="290"/>
+            <line x1="980" y1="90" x2="600" y2="310"/>
+            <line x1="1030" y1="110" x2="650" y2="330"/>
+            <line x1="1080" y1="130" x2="700" y2="350"/>
+            <line x1="1130" y1="150" x2="750" y2="370"/>
+          </g>
+
+          <!-- サブレーン -->
+          <g>
+            <polygon points="942,135 1030,84 1084,115 996,166" fill="#1e2433" stroke="#60a5fa" stroke-opacity="0.28" stroke-width="1"/>
+            <polygon points="942,135 996,166 996,184 942,153" fill="#161b26" stroke="#ffffff" stroke-opacity="0.08" stroke-width="0.8"/>
+            <polygon points="996,166 1084,115 1084,133 996,184" fill="#121620" stroke="#ffffff" stroke-opacity="0.08" stroke-width="0.8"/>
+          </g>
+
+          <!-- メインベルトコンベア -->
+          <g>
+            <polygon points="736,120 792,88 994,204 938,236" fill="url(#conveyor-top)" stroke="#ffffff" stroke-opacity="0.16" stroke-width="1"/>
+            <line x1="764" y1="104" x2="966" y2="220" stroke="#60a5fa" stroke-opacity="0.25" stroke-width="1.2" stroke-dasharray="6 6"/>
+            <polygon points="736,120 938,236 938,256 736,140" fill="#191d27" stroke="#ffffff" stroke-opacity="0.1" stroke-width="0.8"/>
+            <polygon points="938,236 994,204 994,224 938,256" fill="#131620" stroke="#ffffff" stroke-opacity="0.1" stroke-width="0.8"/>
+          </g>
+
+          <!-- エアシリンダ -->
+          <g>
+            <!-- 架台 -->
+            <polygon points="784,218 824,195 858,215 818,238" fill="#2d3447" stroke="#ffffff" stroke-opacity="0.18" stroke-width="1"/>
+            <polygon points="784,218 818,238 818,254 784,234" fill="#202534"/>
+            <polygon points="818,238 858,215 858,231 818,254" fill="#181c28"/>
+
+            <!-- シリンダ内部から伸びるロッド＋押板 -->
+            <g clip-path="url(#rod-clip)">
+              <g class="rod-motion">
+                <line x1="772" y1="245" x2="880" y2="183" stroke="#cbd5e1" stroke-width="4.5" stroke-linecap="round"/>
+                <polygon points="870,173 886,182 886,198 870,189" fill="#94a3b8" stroke="#e2e8f0" stroke-width="0.8"/>
+              </g>
+            </g>
+
+            <!-- シリンダ本体（ロッドの手前に重ねる） -->
+            <polygon points="792,211 834,187 854,199 812,223" fill="#475569" stroke="#cbd5e1" stroke-opacity="0.35" stroke-width="0.9"/>
+            <polygon points="792,211 812,223 812,239 792,227" fill="#334155"/>
+            <polygon points="812,223 854,199 854,215 812,239" fill="#1e293b"/>
+          </g>
+
+          <!-- 搬送ワーク＋追従ピン -->
+          <g class="work-motion">
+            <polygon points="884,160 912,144 940,160 912,176" fill="#93c5fd" stroke="#dbeafe" stroke-opacity="0.7" stroke-width="0.8"/>
+            <polygon points="884,160 912,176 912,202 884,186" fill="#3b82f6"/>
+            <polygon points="912,176 940,160 940,186 912,202" fill="#1d4ed8"/>
+
+            <line x1="912" y1="154" x2="912" y2="122" stroke="#fb7185" stroke-width="1.4" stroke-dasharray="2.5 2"/>
+            <circle cx="912" cy="118" r="7" fill="#fb7185" fill-opacity="0.28" class="pin-pulse"/>
+            <circle cx="912" cy="118" r="4.5" fill="#fb7185" stroke="#0d0f15" stroke-width="1.2"/>
+          </g>
+        </g>
+
+        <!-- 右上の状態チップ -->
+        <g transform="translate(1058, 66)">
+          <rect x="0" y="0" width="94" height="22" rx="6" fill="#0d0f15" fill-opacity="0.82" stroke="#ffffff" stroke-opacity="0.12" stroke-width="0.8"/>
+          <circle cx="12" cy="11" r="3" fill="#34d399"/>
+          <text x="21" y="14.5" class="sans" font-size="10.5" fill="#d8dae2">干渉 0件</text>
+        </g>
+
+        <!-- 左下の 3D 軸ギズモ -->
+        <g transform="translate(652, 210)">
+          <line x1="0" y1="0" x2="22" y2="12" stroke="#f87171" stroke-width="1.6" stroke-linecap="round"/>
+          <text x="25" y="16" class="mono" font-size="9.5" font-weight="600" fill="#f87171">X</text>
+          <line x1="0" y1="0" x2="22" y2="-12" stroke="#34d399" stroke-width="1.6" stroke-linecap="round"/>
+          <text x="25" y="-11" class="mono" font-size="9.5" font-weight="600" fill="#34d399">Y</text>
+          <line x1="0" y1="0" x2="0" y2="-24" stroke="#60a5fa" stroke-width="1.6" stroke-linecap="round"/>
+          <text x="-3.5" y="-28" class="mono" font-size="9.5" font-weight="600" fill="#60a5fa">Z</text>
+        </g>
+      </g>
+
+      <!-- 下部：ミニ工程表・ガントチャート -->
+      <rect x="618" y="232" width="546" height="84" fill="#13161f"/>
+      <line x1="618" y1="232" x2="1164" y2="232" stroke="#ffffff" stroke-opacity="0.1" stroke-width="1"/>
+
+      <line x1="766" y1="232" x2="766" y2="316" stroke="#ffffff" stroke-opacity="0.08" stroke-width="1"/>
+      <line x1="861" y1="232" x2="861" y2="316" stroke="#ffffff" stroke-opacity="0.045" stroke-width="1"/>
+      <line x1="956" y1="232" x2="956" y2="316" stroke="#ffffff" stroke-opacity="0.045" stroke-width="1"/>
+      <line x1="1051" y1="232" x2="1051" y2="316" stroke="#ffffff" stroke-opacity="0.045" stroke-width="1"/>
+      <line x1="1146" y1="232" x2="1146" y2="316" stroke="#b3f5d5" stroke-opacity="0.28" stroke-width="1" stroke-dasharray="3 3"/>
+
+      <!-- 行1 -->
+      <text x="634" y="253" class="sans" font-size="11" fill="#c8c8cd">1. ワーク搬送</text>
+      <rect x="768" y="241" width="166" height="16" rx="4" fill="#60a5fa" fill-opacity="0.22" stroke="#60a5fa" stroke-opacity="0.55" stroke-width="1"/>
+      <text x="776" y="252.5" class="mono" font-size="9.5" fill="#dbeafe">直動 1.15s</text>
+
+      <!-- 行2 -->
+      <text x="634" y="278" class="sans" font-size="11" fill="#c8c8cd">2. シリンダ押出</text>
+      <rect x="934" y="266" width="128" height="16" rx="4" fill="#60a5fa" fill-opacity="0.22" stroke="#60a5fa" stroke-opacity="0.55" stroke-width="1"/>
+      <text x="942" y="277.5" class="mono" font-size="9.5" fill="#dbeafe">直動 0.88s</text>
+
+      <!-- 行3 -->
+      <text x="634" y="303" class="sans" font-size="11" fill="#c8c8cd">3. ロボット退避</text>
+      <rect x="1062" y="291" width="82" height="16" rx="4" fill="#a78bfa" fill-opacity="0.22" stroke="#a78bfa" stroke-opacity="0.58" stroke-width="1"/>
+      <text x="1070" y="302.5" class="mono" font-size="9.5" fill="#ede9fe">0.74s</text>
+
+      <!-- プレイヘッド -->
+      <g class="playhead-motion">
+        <line x1="766" y1="232" x2="766" y2="316" stroke="#fb7185" stroke-width="1.6"/>
+        <polygon points="761,232 771,232 766,239" fill="#fb7185"/>
+      </g>
+    </g>
+  </g>
+</svg>

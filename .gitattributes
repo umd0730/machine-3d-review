@@ -1,0 +1,3 @@
+# SHA-256 で照合する STEP 読み込み部品はチェックアウト時に変換しない。
+frontend/occt/prebuilt/occt-step.js -text
+frontend/occt/prebuilt/occt-step.wasm -text
