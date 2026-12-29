@@ -7,6 +7,7 @@ import {
   ChevronDown16Regular,
   ChevronRight16Regular,
   DocumentAdd20Regular,
+  DocumentText20Regular,
   ErrorCircle16Filled,
   FolderOpen20Regular,
   History20Regular,
@@ -267,6 +268,9 @@ function MoreMenu() {
           </MenuItem>
           <MenuItem data-testid="help" icon={<Keyboard20Regular />} onClick={() => ui.setHelpOpen(true)}>
             操作とショートカット
+          </MenuItem>
+          <MenuItem data-testid="license" icon={<DocumentText20Regular />} onClick={() => ui.setLicenseOpen(true)}>
+            ライセンス
           </MenuItem>
         </MenuList>
       </MenuPopover>

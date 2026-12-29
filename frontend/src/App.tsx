@@ -40,6 +40,7 @@ import { ConfirmHost, NotifyHost } from './ui/feedback';
 import { Header } from './ui/Header';
 import { ComparePanel } from './ui/ComparePanel';
 import { HelpDialog } from './ui/HelpDialog';
+import { LicenseDialog } from './ui/LicenseDialog';
 import { LeftPanel } from './ui/LeftPanel';
 import { ManualDialog } from './ui/ManualDialog';
 import { ManualIntro } from './ui/ManualIntro';
@@ -63,7 +64,7 @@ function useShortcuts() {
   useEffect(() => {
     if (isManualStage) return;
     const onKey = (e: KeyboardEvent) => {
-      if (useUi.getState().settingsOpen || useUi.getState().helpOpen || useManual.getState().open || useManual.getState().introOpen) return;
+      if (useUi.getState().settingsOpen || useUi.getState().helpOpen || useUi.getState().licenseOpen || useManual.getState().open || useManual.getState().introOpen) return;
       // メニューを閉じる Esc で、ツールや選択まで解除しない
       if (e.target instanceof Element && e.target.closest('[role="menu"]')) return;
       const ctrl = e.ctrlKey || e.metaKey;
@@ -281,6 +282,7 @@ export default function App() {
         <>
           <SettingsDialog />
           <HelpDialog />
+          <LicenseDialog />
           <CommandPalette />
           <ManualDialog />
           <ContextMenu />

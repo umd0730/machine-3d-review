@@ -1,5 +1,6 @@
 // オフラインで動かすため、STEP 読込用の WebAssembly（作り方は occt/README.md）を public/occt へ複製する。
-// 同梱するフォント・ライブラリのライセンス文も public/licenses へ複製し、配布物に含める。
+// アプリ本体と同梱するもののライセンス文も public/licenses へ複製し、アプリの「ライセンス」で読めるようにする。
+// npm パッケージの一覧はビルド時に license-notices.mjs が同じ場所へ加える。
 import { createHash } from 'node:crypto';
 import { copyFileSync, mkdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -35,5 +36,10 @@ copyFileSync(join(modules, '@fontsource-variable', 'noto-sans-jp', 'LICENSE'), j
 copyFileSync(join(occtSrc, 'license.occt-import-js.txt'), join(licDst, 'occt-import-js-LGPL-2.1.txt'));
 copyFileSync(join(occtSrc, 'license.occt.txt'), join(licDst, 'occt-LGPL-2.1.txt'));
 copyFileSync(join(occtSrc, 'license.occt-exception.txt'), join(licDst, 'occt-LGPL-exception.txt'));
+copyFileSync(join(occtSrc, 'license.emscripten.txt'), join(licDst, 'emscripten.txt'));
+copyFileSync(join(modules, 'tailwindcss', 'LICENSE'), join(licDst, 'tailwindcss-MIT.txt'));
+copyFileSync(join(root, '..', 'LICENSE'), join(licDst, 'LICENSE.txt'));
+copyFileSync(join(root, '..', 'NOTICE'), join(licDst, 'NOTICE.txt'));
+copyFileSync(join(root, '..', 'licenses', 'go-modules.txt'), join(licDst, 'go-modules.txt'));
 
 console.log('copied occt-step and licenses to public/');

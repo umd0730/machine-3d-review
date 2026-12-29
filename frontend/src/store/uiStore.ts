@@ -56,6 +56,7 @@ interface UiState {
   showFloorGrid: boolean;
   commandOpen: boolean;
   helpOpen: boolean;
+  licenseOpen: boolean;
   settingsOpen: boolean;
   commentDraft: CommentDraft | null;
   mateFrom: MateFace | null;
@@ -91,6 +92,7 @@ interface UiState {
   setShowFloorGrid: (v: boolean) => void;
   setCommandOpen: (o: boolean) => void;
   setHelpOpen: (o: boolean) => void;
+  setLicenseOpen: (o: boolean) => void;
   setSettingsOpen: (o: boolean) => void;
   setCommentDraft: (d: CommentDraft | null) => void;
   setMateFrom: (f: MateFace | null) => void;
@@ -126,6 +128,7 @@ export const useUi = create<UiState>((set) => ({
   showFloorGrid: true,
   commandOpen: false,
   helpOpen: false,
+  licenseOpen: false,
   settingsOpen: false,
   commentDraft: null,
   mateFrom: null,
@@ -191,6 +194,7 @@ export const useUi = create<UiState>((set) => ({
   setShowFloorGrid: (showFloorGrid) => set({ showFloorGrid }),
   setCommandOpen: (commandOpen) => set({ commandOpen }),
   setHelpOpen: (helpOpen) => set({ helpOpen }),
+  setLicenseOpen: (licenseOpen) => set({ licenseOpen }),
   setSettingsOpen: (settingsOpen) => set({ settingsOpen }),
   setCommentDraft: (commentDraft) => set({ commentDraft }),
   setMateFrom: (mateFrom) => set({ mateFrom }),
